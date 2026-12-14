@@ -16,7 +16,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 // Activate the host-side `ctx.connection` Context augmentation (type-only).
-import type {} from '@deepseek-ai/dsh-client-connection'
+import type { ConnectionRpcHandlerResult } from '@deepseek-ai/dsh-client-connection'
 import z from '@deepseek-ai/schemastery'
 import { BUILTIN_ENTRIES, displayLevels, matchEntry, type KnowledgeEntry } from './knowledge.js'
 import {
@@ -117,7 +117,7 @@ interface HostWebServer extends HostWebServerLike {
  * unreachable as the rest of the Host API.
  */
 interface HostConnection extends HostConnectionLike {
-  requestRejection(request: HostRouteRequest): 401 | 403 | undefined
+  requestRejection?(request: HostRouteRequest): 401 | 403 | undefined
 }
 
 /** One guidance result handed to the browser half. */
@@ -157,11 +157,11 @@ interface Guidance {
   settingsPath: string | null
 }
 
-function okResult(value: unknown): JsonObject {
+function okResult(value: unknown): ConnectionRpcHandlerResult {
   return { ok: true, value }
 }
 
-function failResult(code: string, message: string): JsonObject {
+function failResult(code: string, message: string): ConnectionRpcHandlerResult {
   // `details` is part of the connection envelope: the browser half refuses a
   // failure whose details is not an object.
   return { ok: false, error: { code, message, details: {} } }
@@ -187,7 +187,7 @@ function parseEnvelope(value: unknown): ClientRequestEnvelope | undefined {
 }
 
 /** One `server-response` envelope, the only body shape the browser half parses. */
-function envelopeOf(rpcId: string, result: JsonObject): string {
+function envelopeOf(rpcId: string, result: ConnectionRpcHandlerResult): string {
   return JSON.stringify({ type: 'server-response', rpcId, result })
 }
 
@@ -456,7 +456,7 @@ export function apply(ctx: Context, config?: StoreShape): void {
   }
 
   /** Answer one decoded endpoint with the result envelope the browser half parses. */
-  async function answer(endpoint: string, payload: unknown): Promise<JsonObject> {
+  async function answer(endpoint: string, payload: unknown): Promise<ConnectionRpcHandlerResult> {
     switch (endpoint) {
       case 'diagnose': {
         const request = isRecord(payload) ? payload : {}
@@ -478,18 +478,8 @@ export function apply(ctx: Context, config?: StoreShape): void {
     }
   }
 
-  // Only Web profiles provide `connection`/`webServer`; mount the channel there
-  // without ever blocking this row in terminal-only profiles.
-  //
-  // The channel is a plain loopback prefix route rather than
-  // `connection.rpc.handle`: on DSH 0.1.5-rc.1 the connection plugin injects
-  // only `credentials`, while `HostConnectionService.register` still reads
-  // `owner.webServer` off its own context, so `rpc.handle` throws
-  // `cannot get property "webServer" without inject` for EVERY caller — no
-  // inject declaration of ours can repair it. Registering the route here and
-  // asking the connection service for the same `requestRejection` fence keeps
-  // the channel exactly as reachable as the shared `/api` transport, and keeps
-  // the split working on builds where `rpc.handle` does register.
+  // Register only when the Web transport is active. Older Hosts expose the
+  // request check directly and may have a nonfunctional rpc.handle.
   ctx.inject(['connection', 'webServer'], (routeCtx) => {
     // `ctx.get` rather than the property proxy: both services are declared
     // above, so the callback only runs once they are active, and the global
@@ -507,11 +497,23 @@ export function apply(ctx: Context, config?: StoreShape): void {
       console.info(`dsh-reasoning-effort: ${channelNote}`)
       return
     }
+    if (typeof connection.requestRejection !== 'function') {
+      // Connection owns authentication, envelope validation and fiber cleanup.
+      // Diagnostics include local configuration paths and private model notes.
+      connection.rpc?.handle(RPC_CHANNEL, async (endpoint, payload, _signal, peer: unknown) => {
+        if (!isRecord(peer) || !isRecord(peer.principal) || peer.principal.kind !== 'owner') {
+          return failResult('forbidden', 'Owner access required')
+        }
+        return answer(endpoint, payload)
+      })
+      return
+    }
+    const requestRejection = connection.requestRejection.bind(connection)
     routeCtx.effect(() => webServer.register({
       kind: 'prefix',
       path: RPC_CHANNEL,
       handler: async (request, response) => {
-        const rejection = connection.requestRejection(request)
+        const rejection = requestRejection(request)
         if (rejection !== undefined) {
           response.writeHead(rejection)
           response.end(rejection === 401 ? 'unauthorized' : 'forbidden')

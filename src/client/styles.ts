@@ -248,6 +248,51 @@ export const CSS = `
   line-height: 18px;
 }
 .re-team-row > button { flex-shrink: 0; }
+.re-model-menu:has(> .re-budget-trigger) { --re-budget-space: 64px; }
+.re-model-menu:has(> .re-budget-trigger[data-extended]) { --re-budget-space: 104px; }
+.re-budget-trigger {
+  position: absolute;
+  inset: 5px 3px auto auto;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, currentColor);
+  font: inherit;
+  cursor: pointer;
+}
+.re-budget-current { white-space: nowrap; font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.re-budget-trigger:hover { background: var(--dsw-alias-fill-tertiary, rgba(120,125,140,.09)); color: inherit; }
+.re-budget-trigger:disabled, .re-budget-list button:disabled { opacity: .5; cursor: default; }
+.re-budget-trigger ~ .re-model-content .re-depth-header {
+  padding-right: var(--re-budget-space);
+  container: re-readout / inline-size;
+  white-space: nowrap;
+}
+@container re-readout (max-width: 132px) {
+  .re-depth-mapping { display: none; }
+}
+@container re-readout (max-width: 125px) {
+  .re-depth-label { font-size: 12px; }
+}
+@container re-readout (max-width: 90px) {
+  .re-depth-label { display: none; }
+}
+.re-budget-trigger ~ .re-model-content .re-model-body > .re-model-status:first-child { padding-right: calc(var(--re-budget-space) + 4px); }
+.re-model-menu[data-guidance-card] > .re-budget-trigger { top: 1px; height: 27px; }
+.re-model-menu[data-guidance-card] > .re-budget-trigger + .re-adapt-heading { padding-right: calc(var(--re-budget-space) + 4px); }
+.re-model-menu[data-guidance-card] .re-team-row { min-height: 32px; line-height: 16px; }
+.re-model-menu[data-guidance-card]:has(> .re-budget-pane) { height: auto; }
+.re-budget-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.re-budget-choice { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.re-budget-list [aria-checked="true"] .re-budget-choice { font-weight: 500; }
+.re-budget-pane[aria-busy="true"] .re-model-option { cursor: progress; }
 .re-model-menu[data-guidance-card] {
   height: min(128px, var(--re-menu-height, calc(100dvh - 24px)));
   white-space: normal;

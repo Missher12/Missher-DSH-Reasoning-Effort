@@ -14,13 +14,14 @@
  *   (`settings.describe`, `settings.prepareDocument`, `llm.resolveModelInfo`).
  * - **optional** — the row still works, minus one named capability
  *   (`settings.register`/`get` for the plugin-owned namespace,
- *   `webServer.register` + `connection.requestRejection` for the RPC channel).
+ *   `connection.rpc.handle` or the authenticated legacy Web route).
  *
  * There is deliberately no third tier of guessed fallbacks: a missing optional
  * member disables exactly the capability that needs it and is reported here.
  *
  * @module dsh-reasoning-effort/compat
  */
+import type { HostConnectionRpc } from '@deepseek-ai/dsh-client-connection';
 /** Members this half invokes on `ctx.settings`. */
 export declare const SETTINGS_MEMBERS: readonly ["describe", "prepareDocument"];
 /** Members this half invokes on `ctx.llm`. */
@@ -54,6 +55,7 @@ export interface HostLlmLike {
     resolveModelInfo?(provider: string, model: string): unknown;
 }
 export interface HostConnectionLike {
+    readonly rpc?: Pick<HostConnectionRpc, 'handle'>;
     requestRejection?(request: unknown): unknown;
 }
 export interface HostWebServerLike {
@@ -83,12 +85,7 @@ export interface HostCapabilityReport {
 export declare function hasMembers(value: unknown, members: readonly string[]): boolean;
 /** `service.member` names absent from `value`, in declaration order. */
 export declare function missingMembers(service: string, value: unknown, members: readonly string[]): string[];
-/**
- * The optional RPC-channel pair: `connection.requestRejection` keeps the route
- * exactly as unreachable as the shared `/api` transport, and
- * `webServer.register` owns the route itself. Mounting with only one of them
- * would expose an unfenced endpoint, so the pair is reported as one gap.
- */
+/** A private prefix needs the legacy request check or the Host's authenticated RPC registry. */
 export declare function channelGaps(surface: HostSurface): string[];
 /**
  * Measure a live host surface against the interface above.

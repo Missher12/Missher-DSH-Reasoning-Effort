@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.14
+
+- Show the effective context budget beside the three-line button. Offer Auto, model-specific manual steps and a dynamic Max that reserves space for output and safety. Each session remembers the choice for each provider and model.
+
+## 1.0.13
+
+- Add a session context budget with Auto, 262K and 512K in the model menu when a compatible Context Manager is active. Show the effective budget after allowing for the model window and output reserve.
+
 ## 1.0.12 — 2026-11-19
 
 - Restore the conversation's Agent Teams switch below the thinking-depth slider on supported DSH hosts. The switch follows the saved session state and confirms before turning teamwork off in a conversation that has already started.

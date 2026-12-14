@@ -14,13 +14,15 @@
  *   (`settings.describe`, `settings.prepareDocument`, `llm.resolveModelInfo`).
  * - **optional** — the row still works, minus one named capability
  *   (`settings.register`/`get` for the plugin-owned namespace,
- *   `webServer.register` + `connection.requestRejection` for the RPC channel).
+ *   `connection.rpc.handle` or the authenticated legacy Web route).
  *
  * There is deliberately no third tier of guessed fallbacks: a missing optional
  * member disables exactly the capability that needs it and is reported here.
  *
  * @module dsh-reasoning-effort/compat
  */
+
+import type { HostConnectionRpc } from '@deepseek-ai/dsh-client-connection'
 
 /** Members this half invokes on `ctx.settings`. */
 export const SETTINGS_MEMBERS = ['describe', 'prepareDocument'] as const
@@ -58,6 +60,7 @@ export interface HostLlmLike {
 }
 
 export interface HostConnectionLike {
+  readonly rpc?: Pick<HostConnectionRpc, 'handle'>
   requestRejection?(request: unknown): unknown
 }
 
@@ -102,15 +105,12 @@ export function missingMembers(service: string, value: unknown, members: readonl
   return members.filter((member) => typeof memberOf(value, member) !== 'function').map((member) => `${service}.${member}`)
 }
 
-/**
- * The optional RPC-channel pair: `connection.requestRejection` keeps the route
- * exactly as unreachable as the shared `/api` transport, and
- * `webServer.register` owns the route itself. Mounting with only one of them
- * would expose an unfenced endpoint, so the pair is reported as one gap.
- */
+/** A private prefix needs the legacy request check or the Host's authenticated RPC registry. */
 export function channelGaps(surface: HostSurface): string[] {
+  const legacy = hasMembers(surface.connection, CHANNEL_MEMBERS.connection)
   return [
-    ...missingMembers('connection', surface.connection, CHANNEL_MEMBERS.connection),
+    ...(!legacy && typeof surface.connection?.rpc?.handle !== 'function'
+      ? ['connection.rpc.handle or connection.requestRejection'] : []),
     ...missingMembers('webServer', surface.webServer, CHANNEL_MEMBERS.webServer),
   ]
 }
