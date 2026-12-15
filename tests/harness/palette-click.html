@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>palette click harness</title>
-<body>
+<body style="--dsw-alias-label-primary:#131313;--dsw-alias-label-secondary:#444;--dsw-alias-bg-layer-1:white">
 <div id="mount"></div>
 <pre id="out">running…</pre>
 <script src="./react-globals.js"></script>
@@ -125,12 +125,18 @@
     out.push('—— 渲染之后 ——')
     if (errors.length) { out.push('  ! 捕获到 ' + errors.length + ' 条错误:'); errors.slice(0,4).forEach(e => out.push('    ' + e.replace(/\n/g,' ⏎ '))) }
 
+    const reveal = document.querySelector('.re-palette-trigger')
+    const tray = document.querySelector('.re-palette-picker')
+    const row = document.querySelector('.re-colours')
+    check('配色默认收起', tray.hidden, true)
+    const rowHeight = row.offsetHeight
+    reveal.click()
     const swatches = [...document.querySelectorAll('.re-palette-swatch')]
     out.push('色块数量 = ' + swatches.length)
     check('7 个色块都渲染了', swatches.length, 7)
     const labels = swatches.map((s) => s.getAttribute('aria-label'))
     out.push('  色块 aria-label: ' + labels.join(', '))
-    const bgs = swatches.map((s) => s.style.background)
+    const bgs = swatches.map((s) => s.style.getPropertyValue('--re-dot'))
     check('7 个色块背景各不相同', new Set(bgs).size, 7)
     out.push('  色块背景: ' + bgs.map((b) => b.slice(0, 30)).join('   //   '))
 
@@ -156,24 +162,18 @@
 
       const trackOf = () => {
         const el = document.querySelector('.re-effort.re-depth .re-depth-track')
-        const background = el && getComputedStyle(el).backgroundImage
-        if (!el || !background || background === 'none' || !background.startsWith('linear-gradient(')) {
-          throw new Error('实际像素轨道不存在或没有有效渐变')
-        }
-        return background
+        if (!el || getComputedStyle(el).backgroundImage !== 'none') throw new Error('轨道必须为纯色')
+        return getComputedStyle(el).backgroundColor
       }
-      // Fixed accepted pixel-slider colours, independent of the product's
-      // data attribute, CSS variable and stylesheet text. Let this browser
-      // serialize the same light-to-dark visual contract before comparing it.
       const expectedTrack = (accent) => {
         const probe = document.createElement('div')
-        probe.style.backgroundImage = 'linear-gradient(90deg, color-mix(in srgb, ' + accent + ' 30%, white), color-mix(in srgb, ' + accent + ' 85%, black))'
+        probe.style.backgroundColor = accent
         document.body.appendChild(probe)
-        const expected = getComputedStyle(probe).backgroundImage
+        const expected = getComputedStyle(probe).backgroundColor
         probe.remove()
-        if (!expected || expected === 'none') throw new Error('浏览器不支持既定像素渐变')
         return expected
       }
+      check('配色原行展开', !tray.hidden && row.offsetHeight === rowHeight, true)
       const before = trackOf()
       out.push('  轨道(violet): ' + before.slice(0, 110))
 
@@ -189,13 +189,12 @@
         check('轨道变成绿色系', now === expectedTrack('#1fa055'), true)
         check('翠绿色块 aria-checked=true', green.getAttribute('aria-checked'), 'true')
 
-        // 面板关掉时也能看见：触发器上的档位文字跟着配色走
-        const effortText = document.querySelector('.re-model-effort')
-        const textColor = effortText && getComputedStyle(effortText).color
-        out.push('  档位文字色: ' + textColor)
-        check('触发器档位文字变成绿色 (#1fa055 = 31,160,85)', textColor, 'rgb(31, 160, 85)')
-        const ring = getComputedStyle(green).getPropertyValue('--re-swatch-ring').trim()
-        check('选中圈的变量是这套色自己的颜色', ring, '#1fa055')
+        const label = document.querySelector('.re-model-effort')
+        const neutral = getComputedStyle(label).color
+        check('档位文字使用宿主中性色', neutral, 'rgb(68, 68, 68)')
+        check('静默色标跟随翠绿', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#1fa055'))
+        check('点选后收起并归还焦点', tray.hidden && document.activeElement === reveal, true)
+        reveal.click()
 
         // 用户报的 bug：点紫色什么都没发生。现在紫色必须真的变紫。
         out.push('—— 点击紫色之后（用户报的那个 bug）——')
@@ -206,10 +205,12 @@
           const purple = trackOf()
           out.push('  轨道(violet): ' + purple.slice(0, 110))
           check('紫色确实生效（不同于初始轨道）', purple !== before, true)
-          check('紫色像素轨道符合选中颜色的浅到深渐变', purple === expectedTrack('#7a2ec4'), true)
+          check('紫色像素轨道符合选中颜色', purple === expectedTrack('#7a2ec4'), true)
           const textColor2 = getComputedStyle(document.querySelector('.re-model-effort')).color
           out.push('  档位文字色: ' + textColor2)
-          check('触发器文字变紫 (#7a2ec4 = 122,46,196)', textColor2, 'rgb(122, 46, 196)')
+          check('档位文字保持可读', textColor2, neutral)
+          check('静默色标跟随紫色', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#7a2ec4'))
+          reveal.click()
           check('落盘 violet', store.get('dsh-reasoning-effort.palette'), 'violet')
 
           out.push('—— 切回「上游原样」——')
@@ -219,9 +220,10 @@
             check('data-palette 回到 upstream', r4 && r4.getAttribute('data-palette'), 'upstream')
             const back = trackOf()
             out.push('  轨道(upstream): ' + back.slice(0, 110))
-            check('回到初始像素轨道及默认蓝色渐变', back === before && back === expectedTrack('#4d70ff'), true)
-            check('触发器文字回到上游蓝 rgb(77, 112, 255)',
-              getComputedStyle(document.querySelector('.re-model-effort')).color, 'rgb(77, 112, 255)')
+            check('回到初始像素轨道及默认蓝色', back === before && back === expectedTrack('#4d70ff'), true)
+            check('静默色标回到默认蓝', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#4d70ff'))
+            check('档位文字保持中性色', getComputedStyle(label).color, neutral)
+            check('配色收起行高不变', row.offsetHeight, rowHeight)
           } catch (e) { out.push('  ! 抛错: ' + e.message) } finally { finish() } }, 150)
         } catch (e) { out.push('  ! 抛错: ' + e.message) } finally { /* 上面的 finish 负责收尾 */ } }, 150)
       } catch (e) { out.push('  ! 内层抛错: ' + (e && e.stack || e)) } finally { finish() } }, 150)
@@ -232,6 +234,7 @@
   setTimeout(() => { if (!window.__RESULT__) { out.push('  ! 兜底触发：流程没走到 finish'); finish() } }, 2500)
 
   function finish() {
+    check('无异常或提前退出', !out.some(line => line.includes('  ! ')), true)
     const head = '调色板点击链路：' + pass + ' / ' + (pass + fail) + (fail ? '  —— ' + fail + ' 项不通过' : '  —— 全部通过')
     document.getElementById('out').textContent = head + '\n\n' + out.join('\n')
     window.__RESULT__ = { pass, fail, total: pass + fail }

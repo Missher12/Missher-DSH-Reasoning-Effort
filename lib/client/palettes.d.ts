@@ -13,10 +13,8 @@
  *   3. `destination-in` the offscreen back on, restoring the original alpha —
  *      "where there are particles" is byte-identical to upstream.
  *
- * The DOM chrome (track gradient, flare, thumb glow) is recoloured with
- * generated CSS scoped to `.re-effort[data-palette="…"]`, so no upstream rule
- * has to be edited either. The default palette emits no CSS and skips step 1-3
- * entirely, which makes it bit-for-bit upstream.
+ * The current slider shares one flat track colour with the settings swatch.
+ * The original palette metadata remains available to canvas consumers.
  *
  * @module dsh-reasoning-effort/palettes
  */
@@ -45,36 +43,16 @@ export interface Palette {
     readonly rot: number;
     /** Thumb glow colour in dark theme, as `r, g, b`. */
     readonly glow: string;
-    /**
-     * Saturated accent for the places outside the slider that should follow the
-     * palette: the level text on the composer trigger and the settings swatch
-     * ring, so a choice is visible without opening the popover.
-     */
+    /** Base colour for the particle field and settings sample. */
     readonly accent: string;
 }
-/**
- * Palette applied when the user has never chosen one.
- *
- * `upstream` is the verbatim one — it emits no CSS and skips the canvas
- * recolour, so the slider is bit-for-bit upstream's. It used to be called
- * `violet`, which made the violet swatch look broken: picking it changed
- * nothing, because it *was* the default. Violet is now a real purple palette
- * like the rest, and the untouched upstream look has its own honest name.
- */
+/** Keep the original default ID distinct from the selectable violet. */
 export declare const DEFAULT_PALETTE_ID = "upstream";
 export declare const PALETTES: readonly Palette[];
 /** Resolve a stored palette id, tolerating anything unknown. */
 export declare function paletteById(id: string): Palette | undefined;
 /** The palette for `id`, falling back to the upstream default. */
 export declare function paletteOrDefault(id: string): Palette;
-/**
- * CSS overriding the track, flare, thumb glow and top-stop breathe for every
- * non-default palette.
- *
- * Every selector outranks its upstream counterpart on specificity alone (the
- * `[data-palette]` attribute plus the explicit `body` element), so this sheet
- * wins wherever it is injected and upstream's own rules stay readable.
- */
 export declare function paletteCss(): string;
 /**
  * Draw one radiation frame, recoloured for `palette`.

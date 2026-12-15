@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Back, Choices } from './controls.js'
 import type { ReasoningEffortTranslate } from './locales.js'
 
 type Tokens = number | null
@@ -61,8 +62,8 @@ const compact = (tokens: number) => tokens < 1000 ? String(tokens)
   : `${(tokens / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}K`
 
 /** Reuse the model popover so no nested floating panel can clip at a window edge. */
-export function ContextBudgetMenu({ rpc, route, locked, t, children }: {
-  rpc?: ContextBudgetRpc; route?: Route; locked: boolean; t: ReasoningEffortTranslate; children: ReactNode
+export function ContextBudgetMenu({ rpc, route, locked, t, children, hideTrigger }: {
+  rpc?: ContextBudgetRpc; route?: Route; locked: boolean; hideTrigger?: boolean; t: ReasoningEffortTranslate; children: ReactNode
 }) {
   const { sessionId, provider, model } = route ?? {}
   const [view, setView] = useState<View | null>(null)
@@ -87,7 +88,7 @@ export function ContextBudgetMenu({ rpc, route, locked, t, children }: {
   useLayoutEffect(() => {
     if (open) {
       const selected = list.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]:enabled')
-      const target = selected ?? list.current?.querySelector<HTMLButtonElement>('button:enabled')
+      const target = selected ?? list.current?.querySelector<HTMLButtonElement>('[role=radio]:enabled')
       target?.focus()
     } else if (wasOpen.current) {
       trigger.current?.focus()
@@ -108,14 +109,14 @@ export function ContextBudgetMenu({ rpc, route, locked, t, children }: {
       : view.selected === view.effective ? label(view.selected) : compact(view.effective)
     const title = view?.available ? `${t('budget.label')} · ${describe(view.selected, view.effective)}` : ''
     return <>
-      {view?.available && <button type="button" className="re-budget-trigger" ref={trigger}
+      {!hideTrigger && view?.available && <button type="button" className="re-budget-trigger" ref={trigger}
         data-extended={mode || amount.length > 5 ? true : undefined}
-        title={title} aria-label={title} aria-haspopup="menu" disabled={locked}
+        title={title} aria-label={title} disabled={locked}
         onClick={() => { setFailed(false); setOpen(true) }}>
         <span className="re-budget-current" aria-hidden="true">
           {mode && `${mode} `}{amount}
         </span>
-        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
           strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" />
         </svg>
@@ -145,48 +146,33 @@ export function ContextBudgetMenu({ rpc, route, locked, t, children }: {
       setSaving(false)
     }
   }
-  const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' || event.key === 'ArrowLeft') {
+  const items = choices.map(tokens => {
+    const selected = tokens === view.selected
+    const actual = selected ? view.effective : tokens === null ? view.automatic
+      : tokens === 'max' ? view.maximum : tokens
+    return {
+      id: String(tokens), label: describe(tokens, actual), selected,
+      disabled: tokens !== null && !canSet,
+      onChoose: () => void change(tokens),
+      title: actual == null ? t('budget.help') : t('budget.effective', { tokens: actual.toLocaleString() }),
+    }
+  })
+  if (limited) items.unshift({
+    id: 'limited', selected: true, disabled: true, title: t('budget.help'), onChoose: () => {},
+    label: view.effective === null ? t('budget.unknown') : t('budget.limited', { tokens: compact(view.effective) }),
+  })
+  return <div className="re-model-pane re-budget-pane" ref={list} aria-busy={saving}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' && event.key !== 'ArrowLeft') return
       event.preventDefault()
       event.stopPropagation()
       setOpen(false)
-      return
-    }
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
-    const buttons = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? [])
-    if (!buttons.length) return
-    event.preventDefault()
-    event.stopPropagation()
-    const i = buttons.findIndex(button => button === document.activeElement)
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-      : event.key === 'ArrowDown' ? (i + 1) % buttons.length : (i <= 0 ? buttons.length : i) - 1
-    buttons[next].focus()
-  }
-  return <div className="re-model-pane re-budget-pane" onKeyDown={navigate} aria-busy={saving}>
-    <button type="button" className="re-model-back" onClick={() => setOpen(false)}
-      aria-label={t('budget.back')} title={t('budget.help')}>
-      <span aria-hidden="true">‹</span>
+    }}>
+    <div className="re-subhead">
+      <Back t={t} onClick={() => setOpen(false)} label={t('budget.back')} title={t('budget.help')} />
       <span>{t('budget.label')}</span>
-    </button>
-    <div ref={list} className="re-budget-list" role="menu" aria-label={t('budget.label')}>
-      {limited && <button type="button" className="re-model-option" role="menuitemradio" disabled aria-checked="true">
-        <span className="re-budget-choice">{view.effective === null ? t('budget.unknown')
-          : t('budget.limited', { tokens: compact(view.effective) })}</span>
-        <span className="re-model-check" aria-hidden="true">✓</span>
-      </button>}
-      {choices.map(tokens => {
-        const selected = tokens === view.selected
-        const actual = selected ? view.effective : tokens === null ? view.automatic
-          : tokens === 'max' ? view.maximum : tokens
-        return <button key={tokens ?? 'auto'} type="button" role="menuitemradio"
-          className="re-model-option" aria-checked={selected} aria-disabled={saving || locked}
-          disabled={tokens !== null && !canSet} onClick={() => void change(tokens)}
-          title={actual == null ? t('budget.help') : t('budget.effective', { tokens: actual.toLocaleString() })}>
-          <span className="re-budget-choice">{describe(tokens, actual)}</span>
-          <span className="re-model-check" aria-hidden="true">{selected ? '✓' : ''}</span>
-        </button>
-      })}
     </div>
+    <Choices items={items} className="re-budget-list" label={t('budget.label')} t={t} busy={saving || locked} />
     {failed && <div className="re-model-error" role="alert">{t('budget.failed')}</div>}
   </div>
 }

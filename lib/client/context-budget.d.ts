@@ -9,10 +9,11 @@ interface Route {
     model: string;
 }
 /** Reuse the model popover so no nested floating panel can clip at a window edge. */
-export declare function ContextBudgetMenu({ rpc, route, locked, t, children }: {
+export declare function ContextBudgetMenu({ rpc, route, locked, t, children, hideTrigger }: {
     rpc?: ContextBudgetRpc;
     route?: Route;
     locked: boolean;
+    hideTrigger?: boolean;
     t: ReasoningEffortTranslate;
     children: ReactNode;
 }): import("react").JSX.Element;

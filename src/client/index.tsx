@@ -32,7 +32,8 @@ import {
 } from './locales.js'
 import { CSS } from './styles.js'
 import { PIXEL_CSS } from './pixel-styles.js'
-import { registerModelSettings, MODEL_SETTINGS_CSS } from './model-settings.js'
+import { Back, Choices, Chevron, GuidePages } from './controls.js'
+import { registerModelSettings } from './model-settings.js'
 import { PixelField } from './pixel-field.js'
 import { displayLevelName, effortStops, levelsText, type EffortStop } from './levels.js'
 import { positionModelMenu } from './menu-position.js'
@@ -563,7 +564,7 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
       className={`re-effort re-depth has-readout${dragging ? ' is-dragging' : ''}${busy ? ' is-busy' : ''}${error === null ? '' : ' is-error'}`}
       data-palette={palette}
       data-top={isTop ? 'true' : undefined}
-      style={{ '--re-accent': paletteColor(palette) } as CSSProperties}
+      style={palette === DEFAULT_PALETTE_ID || palette.startsWith('#') ? { '--re-accent': paletteColor(palette) } as CSSProperties : undefined}
       title={title}
     >
       {/* Visual duplicate of the range input's aria-valuetext, so it is hidden
@@ -702,7 +703,8 @@ function ModelSeatWithTeam({
   return <>
     <AdvancedModelSelect {...props} teamOption={(locked, dismiss) => <>
       <div className="re-team-row">
-        <span>{t('team.toggle')}</span>
+        <span className="re-team-full">{t('team.toggle')}</span>
+        <span className="re-team-short" title={t('team.toggle')}>{t('team.short')}</span>
         <Switch checked={team.enabled} label={t('team.toggle')} title={t('team.help')}
           disabled={locked || pending || selection === undefined} onChange={enabled => {
             if (!enabled && selection?.lastUsed != null) {
@@ -743,7 +745,6 @@ function AdvancedModelSelect({
     (notify) => directory.subscribe(notify),
     () => directory.getSnapshot(),
   )
-  const palette = useSyncExternalStore(paletteStore.subscribe, paletteStore.getSnapshot)
   const [open, setOpen] = useState(false)
   const [modelsOpen, setModelsOpen] = useState(false)
   const [guidanceResult, setGuidanceResult] = useState<AdaptGuidance | null>(null)
@@ -755,6 +756,7 @@ function AdvancedModelSelect({
     && effortRequest.provider === state.current?.provider && effortRequest.model === state.current.model
     ? effortRequest : null
   const busy = activeRequest?.saving === true || state.status === 'loading' || state.status === 'selecting'
+  const guideWasOpen = useRef(false)
   const listWasOpen = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -766,11 +768,14 @@ function AdvancedModelSelect({
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (open && menu) {
+      if (panelOpen !== guideWasOpen.current) {
+        menu.querySelector<HTMLButtonElement>(panelOpen ? '.re-adapt-cancel' : '.re-adapt-open')?.focus()
+      }
       const active = document.activeElement
       const lostFocus = active === document.body || (menu.contains(active) && active?.matches(':disabled'))
       if (modelsOpen && (!listWasOpen.current || lostFocus)) {
-        const selected = menu.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]:enabled')
-        const first = menu.querySelector<HTMLButtonElement>('[role="menuitemradio"]:enabled')
+        const selected = menu.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]:enabled')
+        const first = menu.querySelector<HTMLButtonElement>('[role="radio"]:enabled')
         const target = selected ?? first ?? menu.querySelector<HTMLButtonElement>('.re-model-back')
         target?.focus()
       } else if (!modelsOpen && listWasOpen.current) {
@@ -780,7 +785,8 @@ function AdvancedModelSelect({
       }
     }
     listWasOpen.current = open && modelsOpen
-  }, [open, modelsOpen, busy])
+    guideWasOpen.current = open && panelOpen
+  }, [open, modelsOpen, busy, panelOpen])
   const choice = currentModel(state)
   const offered = choice?.reasoning?.efforts.map(level => level.id) ?? []
   const levels = effortStops(offered)
@@ -833,6 +839,7 @@ function AdvancedModelSelect({
     const closeOutside = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false)
+        setPanelOpen(false)
         setModelsOpen(false)
       }
     }
@@ -880,6 +887,7 @@ function AdvancedModelSelect({
 
   const close = (restoreFocus = false) => {
     setOpen(false)
+    setPanelOpen(false)
     setModelsOpen(false)
     if (restoreFocus) queueMicrotask(() => triggerRef.current?.focus())
   }
@@ -889,6 +897,7 @@ function AdvancedModelSelect({
     event.preventDefault()
     event.stopPropagation()
     if (modelsOpen) setModelsOpen(false)
+    else if (panelOpen) setPanelOpen(false)
     else close(true)
   }
 
@@ -953,13 +962,13 @@ function AdvancedModelSelect({
   )
 
   return (
-    <div ref={rootRef} className="re-model-root" style={{ '--re-accent': paletteColor(palette) } as CSSProperties} onKeyDown={onKeyDown}>
+    <div ref={rootRef} className="re-model-root" onKeyDown={onKeyDown}>
       <button
         ref={triggerRef}
         type="button"
         className="re-model-trigger"
         aria-label={t('model.aria', { model: modelLabel, effort: effortName })}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         title={`${modelLabel} · ${effortName}`}
         disabled={locked}
@@ -974,58 +983,34 @@ function AdvancedModelSelect({
       >
         <span className="re-model-name">{modelLabel}</span>
         <span className="re-model-effort">{effortName}</span>
-        <span className="re-model-chevron" aria-hidden="true" />
+        <Chevron />
       </button>
 
       {open ? (
-        <div ref={menuRef} className="re-model-menu" data-guidance-card={!modelsOpen && guidance?.needsGuide ? 'true' : undefined} data-guidance-expanded={!modelsOpen && guidance?.needsGuide && panelOpen ? 'true' : undefined} data-depth-card={!modelsOpen && levels.length >= 2 && !guidance?.needsGuide ? 'true' : undefined} role="menu" aria-label={t('model.menuAria')} aria-busy={busy}>
+        <div ref={menuRef} className="re-model-menu" data-guidance-card={!modelsOpen && guidance?.needsGuide ? 'true' : undefined} data-guidance-expanded={!modelsOpen && guidance?.needsGuide && panelOpen ? 'true' : undefined} data-depth-card={!modelsOpen && levels.length >= 2 && !guidance?.needsGuide ? 'true' : undefined} role="dialog" aria-label={t('model.menuAria')} aria-busy={busy}>
           {modelsOpen ? (
             <div className="re-model-pane">
-              <button type="button" className="re-model-back" onClick={() => setModelsOpen(false)}>
-                <span aria-hidden="true">‹</span>
+              <div className="re-subhead">
+                <Back t={t} onClick={() => setModelsOpen(false)} />
                 <span>{t('model.select')}</span>
-              </button>
-              <div className="re-model-list">
-                {state.status === 'loading' && state.groups.length === 0 ? (
-                  <div className="re-model-status">{t('model.loading')}</div>
-                ) : null}
-                {state.groups.map((group) => (
-                  <section key={group.id}>
-                    <div className="re-model-group-title">{group.name}</div>
-                    {group.models.map((model) => {
-                      const selected = state.current?.provider === group.id && state.current.model === model.id
-                      return (
-                        <button
-                          key={model.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={selected}
-                          className="re-model-option"
-                          title={model.description ? `${model.name}\n${model.description}` : model.name}
-                          disabled={busy}
-                          onClick={() => void chooseModel(group.id, model)}
-                        >
-                          <span className="re-model-option-copy">
-                            <span className="re-model-option-name">{model.name}</span>
-                          </span>
-                          <span className="re-model-check" aria-hidden="true">{selected ? '✓' : ''}</span>
-                        </button>
-                      )
-                    })}
-                  </section>
-                ))}
-                {state.status === 'ready' && state.groups.every((group) => group.models.length === 0) ? (
-                  <div className="re-model-status">{t('model.none')}</div>
-                ) : null}
-                {invalidEffortNotice}
-                {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
               </div>
+              <Choices label={t('model.select')} t={t} busy={busy} className="re-model-list"
+                search={t('model.search')}
+                empty={state.status === 'loading' ? t('model.loading') : state.groups.some(g => g.models.length) ? t('model.empty') : t('model.none')}
+                items={state.groups.flatMap(group => group.models.map(model => ({
+                  id: JSON.stringify([group.id, model.id]), label: model.name, detail: group.name,
+                  title: [model.name, group.name, model.description].filter(Boolean).join('\n'),
+                  selected: state.current?.provider === group.id && state.current.model === model.id,
+                  onChoose: () => void chooseModel(group.id, model),
+                })))} />
+              {invalidEffortNotice}
+              {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
             </div>
           ) : (
-            <ContextBudgetMenu key={preferenceKey} rpc={contextBudgetRpc}
+            <ContextBudgetMenu key={preferenceKey} rpc={contextBudgetRpc} hideTrigger={panelOpen}
               route={provider && modelId ? { sessionId, provider, model: modelId } : undefined}
               locked={locked || busy || awaitingProjection} t={t}>
-              {guidance?.needsGuide ? (
+              {guidance?.needsGuide && !panelOpen ? (
                 <div className="re-adapt-heading">
                   <div className="re-adapt-title" title={guidance.reason === 'missing' ? t('effort.unavailable') : t('guidance.mismatch')}>
                     {guidance.reason === 'missing' ? t('guidance.noLevels') : t('guidance.levelMismatch')}
@@ -1033,7 +1018,7 @@ function AdvancedModelSelect({
                 </div>
               ) : null}
               <div className="re-model-content">
-                <div className="re-model-body" tabIndex={guidance?.needsGuide ? 0 : undefined}>
+                {!panelOpen && <div className="re-model-body">
                   {levels.length >= 2 ? (
                     <EffortSlider key={JSON.stringify([provider, modelId, ...offered])}
                       levels={levels} selectedPosition={selectedPosition} selectedName={effortName}
@@ -1047,7 +1032,10 @@ function AdvancedModelSelect({
                     close()
                     triggerRef.current?.focus()
                   })}
-                  {guidance !== null && guidance.needsGuide ? (
+                  {guidanceFailed ? <div className="re-model-status" role="status">{t('guidance.unavailable')}</div> : null}
+                </div>}
+                {guidance?.needsGuide && panelOpen && (
+                  <GuidePages t={t} back={() => setPanelOpen(false)}>
                     <div className="re-adapt">
                       <div className="re-adapt-copy">
                         <div className="re-adapt-desc">
@@ -1063,67 +1051,55 @@ function AdvancedModelSelect({
                               })}
                         </div>
                       </div>
-                      {panelOpen ? (
-                        <div className="re-adapt-panel">
-                          <div className="re-adapt-scroll">
-                            {guidance.matched ? (
-                              <div className="re-adapt-panel-line">
-                                <span className="re-adapt-arrow">{levelsText(guidance.current, t)}</span>
-                                <span aria-hidden="true">→</span>
-                                <span className="re-adapt-arrow">{levelsText(guidance.expected, t)}</span>
-                              </div>
-                            ) : null}
-                            <div className="re-adapt-howto">{t('guidance.howto')}</div>
-                            <div className="re-adapt-switch-intro">{t('guidance.switch.intro')}</div>
-                            <ul className="re-adapt-switches">
-                              <li>{t('guidance.switch.thinkingFormat')}</li>
-                              <li>{t('guidance.switch.reasoningEffort')}</li>
-                              <li>{t('guidance.switch.developerRole')}</li>
-                              <li>{t('guidance.switch.replay')}</li>
-                            </ul>
-                            {localizedWarning === null ? null : (
-                              <div className="re-adapt-warning">{localizedWarning}</div>
-                            )}
-                            <div className="re-adapt-label">{t('guidance.paste')}</div>
-                            <pre className="re-adapt-yaml">{localizedSnippet}</pre>
-                            <div className="re-adapt-steps">
-                              <span>
-                                {t('guidance.step1.open')}<code>{configDocumentName(guidance.settingsPath)}</code>
-                                {guidance.settingsPath === null ? '' : t('guidance.step1.path', { path: guidance.settingsPath })}
-                                {t('guidance.step1.find')}<code>{guidance.entryPath}</code>
-                                {t('guidance.step1.list')}<code>{guidance.entryLine}</code>{t('guidance.step1.end')}
-                              </span>
-                              {guidance.mode === 'replace' ? (
-                                <span>
-                                  {t('guidance.step2.replacePrefix')}<code>{guidance.entryLine}</code>
-                                  {t('guidance.step2.replaceSuffix')}
-                                </span>
-                              ) : (
-                                <span>
-                                  {t('guidance.step2.insertPrefix')}<code>id</code>
-                                  {t('guidance.step2.insertSuffix')}
-                                </span>
-                              )}
-                              <span>{t('guidance.step3')}</span>
-                            </div>
-                          </div>
+                      {guidance.matched ? (
+                        <div className="re-adapt-panel-line">
+                          <span className="re-adapt-arrow">{levelsText(guidance.current, t)}</span>
+                          <span aria-hidden="true">→</span>
+                          <span className="re-adapt-arrow">{levelsText(guidance.expected, t)}</span>
                         </div>
                       ) : null}
+                      <div className="re-adapt-howto">{t('guidance.howto')}</div>
+                      <div className="re-adapt-switch-intro">{t('guidance.switch.intro')}</div>
+                      <ul className="re-adapt-switches">
+                        <li>{t('guidance.switch.thinkingFormat')}</li>
+                        <li>{t('guidance.switch.reasoningEffort')}</li>
+                        <li>{t('guidance.switch.developerRole')}</li>
+                        <li>{t('guidance.switch.replay')}</li>
+                      </ul>
+                      {localizedWarning === null ? null : (
+                        <div className="re-adapt-warning">{localizedWarning}</div>
+                      )}
+                      <div className="re-adapt-label">{t('guidance.paste')}</div>
+                      <pre className="re-adapt-yaml">{localizedSnippet}</pre>
+                      <div className="re-adapt-steps">
+                        <span>
+                          {t('guidance.step1.open')}<code>{configDocumentName(guidance.settingsPath)}</code>
+                          {guidance.settingsPath === null ? '' : t('guidance.step1.path', { path: guidance.settingsPath })}
+                          {t('guidance.step1.find')}<code>{guidance.entryPath}</code>
+                          {t('guidance.step1.list')}<code>{guidance.entryLine}</code>{t('guidance.step1.end')}
+                        </span>
+                        {guidance.mode === 'replace' ? (
+                          <span>
+                            {t('guidance.step2.replacePrefix')}<code>{guidance.entryLine}</code>
+                            {t('guidance.step2.replaceSuffix')}
+                          </span>
+                        ) : (
+                          <span>
+                            {t('guidance.step2.insertPrefix')}<code>id</code>
+                            {t('guidance.step2.insertSuffix')}
+                          </span>
+                        )}
+                        <span>{t('guidance.step3')}</span>
+                      </div>
                     </div>
-                  ) : null}
-                  {guidanceFailed ? <div className="re-model-status" role="status">{t('guidance.unavailable')}</div> : null}
-                  {guidance?.needsGuide ? invalidEffortNotice : null}
-                  {guidance?.needsGuide && state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
-                </div>
+                  </GuidePages>
+                )}
                 {guidance?.needsGuide ? (panelOpen ? (
                   <div className="re-adapt-actions">
                     <CopyButton className="re-adapt-apply" variant="primary" label={t('guidance.copy')}
                       disabled={busy || guidanceBusy} text={() => localizedSnippet} t={t} />
                     <CopyButton className="re-adapt-agent" variant="outline" label={t('agent.copy')}
                       disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
-                    <GuidanceButton variant="ghost" className="re-adapt-cancel" onClick={() => setPanelOpen(false)}>
-                      {t('guidance.collapse')}
-                    </GuidanceButton>
                   </div>
                 ) : (
                   <div className="re-adapt-open-row">
@@ -1134,20 +1110,18 @@ function AdvancedModelSelect({
                       disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
                   </div>
                 )) : null}
-                <div className="re-menu-separator" />
-                <button
+                {!panelOpen && <button
                   type="button"
-                  role="menuitem"
                   className="re-model-row"
                   disabled={busy}
                   onClick={() => setModelsOpen(true)}
                 >
                   <span className="re-model-row-name">{modelLabel}</span>
                   <span className="re-model-row-effort">{effortName}</span>
-                  <span className="re-row-chevron" aria-hidden="true">›</span>
-                </button>
-                {guidance?.needsGuide ? null : invalidEffortNotice}
-                {!guidance?.needsGuide && state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
+                  <Chevron />
+                </button>}
+                {invalidEffortNotice}
+                {state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
               </div>
             </ContextBudgetMenu>
           )}
@@ -1189,7 +1163,6 @@ function ReasoningEffortSetting({ t }: PropsLocale<typeof NS>) {
         <div className="re-setting-description">{t('settings.effort.description')}</div>
       </div>
       <div className="re-setting-control">
-        <span className="re-setting-state">{enabled ? t('settings.enabled') : t('settings.disabled')}</span>
         {HostSwitch ? <HostSwitch checked={enabled} label={t('settings.effort.aria')} onChange={value => enabledStore.set(value)} /> : <button
           type="button"
           role="switch"
@@ -1207,46 +1180,99 @@ function ReasoningEffortSetting({ t }: PropsLocale<typeof NS>) {
 
 /** Particle colours are configured in General Settings. */
 function PaletteSetting({ t }: PropsLocale<typeof NS>) {
-  const sliderEnabled = useSyncExternalStore(enabledStore.subscribe, enabledStore.getSnapshot)
+  const enabled = useSyncExternalStore(enabledStore.subscribe, enabledStore.getSnapshot)
   const selected = useSyncExternalStore(paletteStore.subscribe, paletteStore.getSnapshot)
+  const [expanded, setExpanded] = useState(false)
+  const open = expanded && enabled
+  const trigger = useRef<HTMLButtonElement>(null)
+  const tray = useRef<HTMLDivElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const custom = selected.startsWith('#')
+  const restoreFocus = useRef(false)
+  const close = () => {
+    restoreFocus.current = true
+    setExpanded(false)
+  }
 
-  return (
-    <div className="re-setting-row">
-      <div className="re-setting-copy">
-        <div className="re-setting-title">{t('settings.palette.title')}</div>
-        <div className="re-setting-description">{t('settings.palette.description')}</div>
-      </div>
-      <div className="re-setting-control">
-        <div className="re-palette-picker" role="radiogroup" aria-label={t('settings.palette.aria')}>
-          {PALETTES.map((palette) => {
-            const active = palette.id === selected
-            return (
-              <button
-                key={palette.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                aria-label={t(palette.labelKey)}
-                title={t(palette.labelKey)}
-                disabled={!sliderEnabled}
-                className={`re-palette-swatch${active ? ' is-on' : ''}`}
-                /* The ring follows the swatch's own colour instead of a fixed
-                   blue, so the selected colour reads as the one you picked. */
-                style={{ background: palette.swatch, '--re-swatch-ring': palette.accent } as CSSProperties}
-                onClick={() => paletteStore.set(palette.id)}
-              />
-            )
-          })}
-          <label className="re-custom-palette">
-            <span>{t('settings.palette.custom')}</span>
-            <input type="color" value={paletteColor(selected)} disabled={!sliderEnabled}
-              aria-label={t('settings.palette.custom')}
-              onChange={event => paletteStore.set(event.currentTarget.value.toLowerCase())} />
-          </label>
+  useLayoutEffect(() => {
+    if (!open) {
+      if (restoreFocus.current) trigger.current?.focus({ preventScroll: true })
+      restoreFocus.current = false
+      setExpanded(false)
+      return
+    }
+    const node = tray.current!
+    const colour = picker.current!
+    node.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
+    const outside = (event: Event) => {
+      if (!node.contains(event.target as Node)) setExpanded(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+    // Native change is the commit event. Live input from the OS picker can fire many times.
+    const commit = () => {
+      paletteStore.set(colour.value.toLowerCase())
+      close()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside, true)
+    document.addEventListener('keydown', escape, true)
+    colour.addEventListener('change', commit)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside, true)
+      document.removeEventListener('keydown', escape, true)
+      colour.removeEventListener('change', commit)
+    }
+  }, [open])
+  const navigate = (event: ReactKeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+    const buttons = Array.from(tray.current!.querySelectorAll<HTMLButtonElement>('[role=radio]'))
+    const current = buttons.indexOf(event.target as HTMLButtonElement)
+    if (current < 0) return
+    event.preventDefault()
+    const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (current + step + buttons.length) % buttons.length
+    buttons[next].focus()
+  }
+
+  return <div className="re-setting-row re-colours" data-open={open}>
+    <span className="re-setting-title">{t('settings.palette.title')}</span>
+    <div className="re-palette" style={{ '--re-colour': paletteColor(selected) } as CSSProperties}>
+      <button type="button" ref={trigger} className="re-palette-trigger" aria-expanded={open}
+        aria-label={t('settings.palette.aria')} disabled={!enabled} onClick={() => setExpanded(true)}>
+        <span className="re-bars" aria-hidden="true"><i /><i /><i /></span>
+        {t('settings.palette.label')}
+      </button>
+      <div className="re-palette-picker" hidden={!open} ref={tray} onKeyDown={navigate}>
+        <div role="radiogroup" aria-label={t('settings.palette.aria')}>
+          {PALETTES.map(palette => (
+            <button key={palette.id} type="button" role="radio" className="re-palette-swatch"
+              aria-checked={palette.id === selected} tabIndex={palette.id === selected ? 0 : -1}
+              aria-label={t(palette.labelKey)} title={t(palette.labelKey)} disabled={!enabled}
+              style={{ '--re-dot': palette.accent } as CSSProperties}
+              onClick={() => { paletteStore.set(palette.id); close() }} />
+          ))}
+          <span className="re-tray-divider" aria-hidden="true" />
+          <button type="button" role="radio" aria-checked={custom} tabIndex={custom ? 0 : -1}
+            className="re-custom-palette" disabled={!enabled} aria-label={t('settings.palette.custom')}
+            title={t('settings.palette.custom')} onClick={() => picker.current?.click()}>
+            {!custom && <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>}
+          </button>
         </div>
+        <input ref={picker} type="color" hidden value={paletteColor(selected)} readOnly disabled={!enabled}
+          aria-label={t('settings.palette.custom')} />
+        <button type="button" className="re-tray-close" aria-label={t('settings.palette.close')} onClick={close}>
+          <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
       </div>
     </div>
-  )
+  </div>
 }
 
 /**
@@ -1286,7 +1312,7 @@ export function apply(ctx: ClientContext) {
   ctx.effect(() => {
     const style = document.createElement('style')
     style.dataset.plugin = '@missher/dsh-reasoning-effort'
-    style.textContent = CSS + PIXEL_CSS + MODEL_SETTINGS_CSS
+    style.textContent = CSS + PIXEL_CSS
     document.head.appendChild(style)
     return () => style.remove()
   }, 'reasoning-effort: styles')
@@ -1309,7 +1335,7 @@ export function apply(ctx: ClientContext) {
   ctx.slots.inject(SETTINGS_SLOT, () =>
     ctx.slots.register(
       { name: SETTINGS_SLOT, id: 'reasoning-effort-enabled', order: 15, locale: NS },
-      (props: PropsLocale<typeof NS>) => <><ReasoningEffortSetting {...props} /><PaletteSetting {...props} /></>,
+      (props: PropsLocale<typeof NS>) => <div className="re-settings"><div className="re-group"><ReasoningEffortSetting {...props} /><PaletteSetting {...props} /></div></div>,
     ),
   )
 

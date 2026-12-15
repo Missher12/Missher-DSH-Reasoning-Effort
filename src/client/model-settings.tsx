@@ -1,9 +1,10 @@
 /** Reasoning controls inside the model row, sharing its draft and save action. */
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-models/client'
 import type { ModelFieldsOwnerProps } from './model-fields-slot.js'
 import type { ReasoningEffortTranslate } from './locales.js'
+import { Back, Chevron, Choices } from './controls.js'
 import { NS } from './locales.js'
 import { capabilityLevels, capabilityMap, validCapability, withCapability } from './model-capabilities.js'
 import type { CapabilityDeclaration } from './model-capabilities.js'
@@ -33,41 +34,64 @@ export function ModelReasoningSettings({ model, inherited, position, disabled, o
     change(Object.fromEntries(Object.entries(next).filter(([level]) => capabilityLevels.indexOf(level as typeof capabilityLevels[number]) <= index)))
   }
 
-  return <fieldset className="re-model-reasoning" disabled={disabled} aria-label={`${t('models.mode')} ${position}`}>
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLFieldSetElement>(null)
+  const wasOpen = useRef(false)
+  const editing = open && mode === 'custom' && !disabled
+  useLayoutEffect(() => {
+    if (editing) root.current?.querySelector<HTMLButtonElement>('[role=radio][tabindex="0"]')?.focus()
+    else if (wasOpen.current) root.current?.querySelector<HTMLButtonElement>('.re-cap-open')?.focus()
+    wasOpen.current = editing
+  }, [editing])
+  const modes = (['inherit', 'disabled', 'custom'] as const).map(next => ({
+    id: next, selected: mode === next, disabled: next === 'custom' && !canCustomize,
+    label: t(next === 'inherit' ? 'models.inherit' : next === 'disabled' ? 'models.disabled' : 'models.custom'),
+    onChoose: () => {
+      if (mode === 'custom') lastCustom.current = map
+      if (next === 'custom') {
+        const restored = capabilityMap(lastCustom.current ?? inherited.reasoningEfforts)
+        if (!validCapability(restored)) return
+        setConfirmed(restored)
+        change(restored)
+      } else change(next === 'inherit' ? undefined : false)
+    },
+  }))
+  const caps = capabilityLevels.filter(level => level !== 'off' && Object.hasOwn(supported, level)).map(level => ({
+    id: level, label: level, selected: maximum === level,
+    onChoose: () => { changeSupported(supported, level); setOpen(false) },
+  }))
+  const capLabel = t('models.maximum') + ' ' + position
+  const modeLabel = t('models.mode') + ' ' + position
+  return <fieldset ref={root} className="re-model-reasoning" disabled={disabled} aria-label={modeLabel}
+    onKeyDown={event => {
+      if (editing && event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setOpen(false)
+      }
+    }}>
     <legend className="re-model-heading">{t('models.title')}</legend>
-    <div className="re-model-controls">
-      <label><span>{t('models.mode')}</span><select aria-label={`${t('models.mode')} ${position}`} value={mode} onChange={event => {
-        if (mode === 'custom') lastCustom.current = map
-        const next = event.target.value
-        if (next === 'custom') {
-          const restored = capabilityMap(lastCustom.current ?? inherited.reasoningEfforts)
-          if (!validCapability(restored)) return
-          setConfirmed(restored)
-          change(restored)
-        } else change(next === 'inherit' ? undefined : false)
-      }}>
-        <option value="inherit">{t('models.inherit')}</option>
-        <option value="disabled">{t('models.disabled')}</option>
-        <option value="custom" disabled={!canCustomize}>{t('models.custom')}</option>
-      </select></label>
-      <label><span>{t('models.maximum')}</span>
-        <select aria-label={`${t('models.maximum')} ${position}`} value={mode === 'custom' ? maximum : ''} disabled={mode !== 'custom'} onChange={event => changeSupported(supported, event.target.value)}>
-          {mode !== 'custom' || maximum === '' ? <option value="">{mode === 'disabled' ? '—' : t('models.automatic')}</option> : null}
-          {capabilityLevels.filter(level => level !== 'off' && Object.hasOwn(supported, level)).map(level => <option key={level} value={level}>{level}</option>)}
-        </select>
-      </label>
-    </div>
+    {editing ? <>
+      <Back t={t} onClick={() => setOpen(false)} />
+      <div className="re-group">
+        <Choices items={caps} t={t} label={capLabel} className="re-cap-list" />
+      </div>
+    </> : <div className="re-group">
+      <div className="re-setting-row">
+        <span className="re-setting-title">{t('models.mode')}</span>
+        <Choices t={t} items={modes} label={modeLabel} segmented />
+      </div>
+      <div className="re-setting-row">
+        <span className="re-setting-title">{t('models.maximum')}</span>
+        {mode === 'custom' && maximum && caps.length > 1 && caps.length <= 4
+          ? <Choices t={t} items={caps} label={capLabel} segmented />
+          : <button type="button" className="re-cap-open" aria-label={capLabel}
+              disabled={mode !== 'custom' || !caps.length || (caps.length === 1 && !!maximum)} onClick={() => setOpen(true)}>
+              {mode === 'disabled' ? '—' : maximum || t('models.automatic')}
+              {mode === 'custom' && caps.length > 1 && <Chevron />}
+            </button>}
+      </div>
+    </div>}
     {!validCapability(value) ? <p role="alert">{t('models.invalid')}</p> : null}
   </fieldset>
 }
-
-export const MODEL_SETTINGS_CSS = `
-.re-model-reasoning { min-width: 0; margin: 0; padding: 0; border: 0; color: var(--dsw-alias-label-primary, inherit); }
-.re-model-heading { margin: 24px 0 8px; padding: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
-.re-model-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; align-items: center; }
-.re-model-controls > label { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,42%); align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 10px 0; }
-.re-model-controls > label > span { color: var(--dsw-alias-label-tertiary, #858a95); font-size: 12px; line-height: 18px; }
-.re-model-reasoning select { box-sizing: border-box; min-width: 0; width: 100%; height: 32px; padding: 0 28px; text-align: center; text-align-last: center; border: .5px solid var(--dsw-alias-border-l4, #d4d4d8); border-radius: var(--dsw-radius-md, 8px); color: inherit; background-color: var(--dsw-alias-bg-layer-1, transparent); font: inherit; font-size: 14px; line-height: 22px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
-.re-model-reasoning [role=alert] { color: var(--dsw-alias-state-danger-primary, #be4343); margin: 8px 0 0; font-size: 12px; line-height: 18px; }
-.re-model-reasoning :disabled { opacity: .6; cursor: default; }
-`

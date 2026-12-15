@@ -3,6 +3,14 @@
 export declare const NS = "reasoning-effort";
 /** Simplified Chinese dictionary and key-set source of truth. */
 export declare const zh: {
+    'settings.palette.label': string;
+    'settings.palette.close': string;
+    'team.short': string;
+    'nav.prev': string;
+    'nav.next': string;
+    'nav.back': string;
+    'model.search': string;
+    'model.empty': string;
     'level.off': string;
     'level.minimal': string;
     'level.low': string;
@@ -118,6 +126,14 @@ export declare const en: {
     'effort.invalid': string;
     'effort.reselect': string;
     'effort.use': string;
+    'settings.palette.label': string;
+    'settings.palette.close': string;
+    'team.short': string;
+    'nav.prev': string;
+    'nav.next': string;
+    'nav.back': string;
+    'model.search': string;
+    'model.empty': string;
     'level.off': string;
     'level.minimal': string;
     'level.low': string;

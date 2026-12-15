@@ -118,9 +118,9 @@ export class PixelField {
           tempo: Math.abs(Math.sin(column * 7.13 + row * 19.41 + this._seed) * 19341.731) % 1,
           phase: Math.abs(Math.sin(column * 31.17 + row * 11.93 + this._seed) * 28437.123) % 1,
           chroma: Math.abs(Math.sin(column * 9.47 + row * 67.13 + this._seed) * 15823.917) % 1,
-          purple: 0.28 + smoothstep(0, 1, nX) * 0.72,
-          intensity: 0.65 + smoothstep(0, 1, nX) * 0.35,
-          depth: smoothstep(0.25, 0.88, nX),
+          purple: 0.72,
+          intensity: 0.82,
+          depth: 0.5,
         });
       }
     }
@@ -172,17 +172,12 @@ export class PixelField {
     context.save();
     context.beginPath();
     if (typeof context.roundRect === "function") {
-      context.roundRect(0, 0, width, height, 7);
+      context.roundRect(0, 0, width, height, height / 2);
     } else {
       context.rect(0, 0, width, height);
     }
     context.clip();
-    // Opaque colour under the cells prevents the dark Host surface leaking through gaps.
-    const backdrop = context.createLinearGradient(0, 0, width, 0);
-    backdrop.addColorStop(0, mixColor(leftColor, leftColor, 0));
-    backdrop.addColorStop(1, mixColor(deepViolet, deepViolet, 0));
-    context.fillStyle = backdrop;
-    context.fillRect(0, 0, width, height);
+    // Leave the solid CSS track visible between particles.
 
     for (const c of cells) {
       const { x, y, row, nX, base, tempo, phase, chroma, purple, intensity, depth } = c;
@@ -269,10 +264,9 @@ export class PixelField {
         mix(leftColor[1], variedPurple[1], colourWeight),
         mix(leftColor[2], variedPurple[2], colourWeight),
       ];
-      const localHighlight = leftColor.map((channel, index) => mix(channel, highlightColor[index], nX));
       const color = hottestHighlight
         ? mixColor(baseColor, peakColor, .8)
-        : mixColor(baseColor, localHighlight, highlightAmount);
+        : mixColor(baseColor, highlightColor, highlightAmount);
 
       const baseOpacity = 0.86 + base * 0.12;
       context.globalAlpha = peakHighlight || hottestHighlight

@@ -8,7 +8,7 @@
  * clicks a swatch, and asserts the rendered result:
  *
  *   click → palette store → data-palette → track background → persisted →
- *   aria-checked → composer level text colour
+ *   aria-checked → collapsed colour bars and neutral effort label
  *
  * React comes from this package's development dependencies. REACT_FROM and
  * CHROME_PATH can override the dependencies and browser executable; Chrome

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.15 — 2026-12-15
+
+- Support DSH 0.3.0-rc.2 (prerelease). Tested in an isolated Web host on Intel macOS with local simulated models.
+- Open the slider palette inline in General Settings without moving the next row. Use a flat track and round controls in both themes.
+- Page through model and context options, search long model lists and read guidance in a fixed-size panel. Escape returns focus to the original control. No separate reasoning settings page is added.
+
 ## 1.0.14
 
 - Show the effective context budget beside the three-line button. Offer Auto, model-specific manual steps and a dynamic Max that reserves space for output and safety. Each session remembers the choice for each provider and model.

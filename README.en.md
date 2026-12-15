@@ -1,8 +1,10 @@
 # Missher DSH Reasoning Effort
 
+**Plugin 1.0.15 supports the latest DSH release, [0.3.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2).** The plugin is stable. This DSH build is a prerelease.
+
 ![Reasoning Effort · 思考强度（品牌插画）](docs/images/cover-v2.png)
 
-Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.0.12 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.12/missher-dsh-reasoning-effort-1.0.12.tgz).
+Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.0.15 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.15/missher-dsh-reasoning-effort-1.0.15.tgz).
 
 [中文](README.md) · [Desktop downloads](https://github.com/Missher12/Missher-DeepseekHarness-Desktop) · [Source](https://github.com/Missher12/Missher-DSH-Reasoning-Effort) · [Issues](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/issues)
 
@@ -10,35 +12,17 @@ Model selection, a thinking-depth slider mapped to declared model capabilities, 
 
 - Choose a model and adjust thinking depth from the conversation model control. The slider shows the selected level followed by the model’s actual effort on the same line, for example `Medium → high`. Both update as you drag across the seven standard levels. The thumb stays where you release it and remembers that position for each session and model. A rejected selection restores the previous position. The slider requires at least two available levels.
 - With a compatible Context Manager enabled, select the number or three-line button in the model menu. The number shows the effective compaction threshold. Auto follows Context Manager settings. Max uses the current window after output and safety reserves. Manual options adapt to available capacity. Each session remembers choices separately by provider and model.
-- Preserve the selected single-card design, white thumb, eight-row particle field at the highest level, colour gradient, light/dark themes and Chinese/English UI. Colours live in General Settings. Reduced-motion mode shows a stable frame; hidden pages pause particles.
-- For custom models with missing or mismatched declarations, show configuration guidance and Copy for your agent. The heading stays fully visible, copy buttons have equal dimensions, and the body scrolls independently of the actions; very short menus scroll the body and actions together below the heading. Open menus follow the Host layout during window resizing to stay within the viewport.
-- **Per-model reasoning levels use only the Host-declared inline entry:** when the companion Missher Desktop Models module declares `settings.models.model-fields`, reasoning mode and maximum level appear beside the model card and share its save action. When the Host does not declare that slot (official DSH `0.2.1-rc.4` does not), the native model selection, slider and guidance remain untouched and **no plugin-private settings page is offered** (0.7.8 removes the 0.7.7 fallback). Inline controls retain the model's declared endpoint mappings; the plugin never derives a wire value from a level name. This plugin does not add text/image capabilities or maintain another model catalog.
+- In General Settings, choose Colour beside Slider style. Pick a preset or a custom colour without shifting the next row. Press Escape or click outside to dismiss. The eight-row pixel field at the highest level respects reduced motion.
+- Page through lists of more than five models and search lists of more than twelve. If a custom model has missing or mismatched levels, open the guide to read the instructions one page at a time. Copy the fields or the agent brief and press Escape to return.
+- Hosts with a model-row extension can show the mode and maximum alongside the model draft. DSH 0.3.0-rc.2 does not expose this extension. Model selection, the slider and the guide remain available in the composer. The plugin adds no separate reasoning settings page.
 
 ## Host requirements and verification scope
 
-Compatibility follows the interfaces available at runtime. The client needs the model directory, session selection, Slots, Locale and settings services. The Host requires `settings.describe`, `settings.prepareDocument` and `llm.resolveModelInfo`; missing members produce specific diagnostics. The settings namespace and guidance channel are optional capabilities. The channel needs both route registration and request validation.
+We tested model selection, effort changes, guidance, Agent Teams and Context Manager 1.0.14 in the official DSH 0.3.0-rc.2 Web host on an Intel Mac. Opening the palette kept the next row in place at 800 and 560 pixels in both light and dark themes. The guide measures 216×128 pixels when closed and 216×280 when open.
 
-DSH peers remain `*`; Cordis accepts `^4.0.4 || ^4.0.5-alpha.1`, Schemastery `^3.18.4 || ^3.18.5-alpha.1`, and React `^18.2.0`. The development SDK remains `0.2.0-rc.2`. These ranges allow installation; verified coverage is narrower:
+On desktop we checked the installation, files and active instance of the candidate with identical runtime code. We used local simulated models and replies, a simulated clipboard for retry checks and a component fixture for the optional model row. Windows desktop, Apple Silicon and paid model endpoints remain untested.
 
-| Host | 0.7.6 evidence |
-| --- | --- |
-| Official npm DSH `0.2.1-alpha.5` / Cordis `4.0.5` | Isolated Web profile, actual Loader, request validation, read-only guidance, served client and unloading; real-browser slider, clipboard, palette and viewport checks with synthetic models. |
-| Missher community extensions `0.2.0-rc.2` / `0.2.1-alpha.2` | Actual isolated Host boot, Loader, guidance, request validation, client-byte and unload checks. These are not pristine official distributions. |
-| Native macOS/Windows Desktop and other Host versions | No new native acceptance in this delivery. Historical evidence and detailed limits are in [VERIFICATION.md](VERIFICATION.md). |
-
-The model-row extension is optional. Registration follows its declaration and removal while the slider remains available. This Bundle embeds no Host modules. These checks made no inference calls to real model endpoints.
-
-`0.7.7` adds only the settings-page entry point for hosts that do not declare `settings.models.model-fields`. It writes the same Host `reasoningEfforts` configuration: one exact leaf, other fields preserved; the Host's public `settingsSchema` resolves that leaf and validates the value before anything is sent; a duplicated user model id, an unconfirmed address or a read-only document stays read-only. A built-in model uses `modelOverrides` only when the route declares no models list and the id belongs to the installed catalog, and its inherited value is read from the base layer.
-
-`0.7.7` has passed type checks, builds, 103 model-reasoning behaviour checks and 29 palette browser checks. An isolated official npm DSH `0.2.1-rc.4` Web profile exercised the settings page, explicit mappings, invalid-save blocking, persistence after reopening and refresh, preservation of neighboring models, and draft conflicts across two Host changes. Normal-width and 390-pixel layouts were measured and their actual screenshots inspected after the corrections.
-
-This is combined coverage across stages. The final CSS changes received affected client type, build, load and layout checks; the 103 logic checks, 29 palette checks, save/conflict behaviour, unchanged backend, bilingual copy and first five logic suites reuse earlier passing results from this candidate. They were not all rerun in one window. Another 50 lifecycle checks used the actual rc.4 Cordis/module system/SlotRegistry and candidate factory, with controlled declaration changes and non-slot services; they do not establish end-to-end inline saving on a community Host.
-
-**0.7.7 is now a formal release.** These Web checks used synthetic models and do not certify native Electron, macOS, Windows or real model endpoints. The table above retains the separate historical 0.7.6 scope. See [VERIFICATION.md](VERIFICATION.md) for retained failures, reused evidence and limits.
-
-`0.7.8` removed the standalone settings page introduced in 0.7.7. Hosts that declare `settings.models.model-fields` show the controls on the model card. Type checks, the build and 103 model-reasoning behaviour checks passed locally for this change. [Historical 0.7.7 settings page](docs/images/reasoning-model-settings-rc4.png).
-
-The compact menu is about 216 pixels wide. Guidance is at most 128 pixels tall when collapsed and 280 pixels when expanded; small windows constrain it to the available area with internal scrolling. Model descriptions appear in hover hints. Agent briefs retain the target, endpoint-verification rules and suggested snippet without the repeated tutorial. Fallback-only logic, copy and tests have been removed.
+The plugin requires the model directory, session selection, Slots, Locale and settings services, including `settings.describe`, `settings.prepareDocument` and `llm.resolveModelInfo`. The guidance channel requires route registration and request validation. The model-row extension `settings.models.model-fields` is optional. The development SDK remains at `0.2.0-rc.2`. See [VERIFICATION.md](VERIFICATION.md) for earlier versions.
 
 ## Screenshots
 
@@ -50,18 +34,18 @@ These slider and palette screenshots show plugin 0.7.6 in an isolated official D
 
 ## Install a fixed version
 
-The Desktop and CLI URLs below both install `1.0.12`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.12).
+The Desktop and CLI URLs below both install `1.0.15`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.15).
 
 **Desktop:** paste this fixed URL into Plugins → Add plugin. Check the version, enabled state and loading errors, then reload or restart as requested by the Host. Desktop owns its profile; a standalone CLI `web` profile does not update Desktop.
 
 ```text
-https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.12/missher-dsh-reasoning-effort-1.0.12.tgz
+https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.15/missher-dsh-reasoning-effort-1.0.15.tgz
 ```
 
 **Standalone Web/CLI profiles:** with DSH CLI installed:
 
 ```sh
-dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.12/missher-dsh-reasoning-effort-1.0.12.tgz
+dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.15/missher-dsh-reasoning-effort-1.0.15.tgz
 dsh --profile web --dump-config
 ```
 

@@ -1,11 +1,6 @@
-/**
- * Particle palettes: the generated CSS and the id fallback.
- *
- * The load-bearing assertions are (a) the default palette emits nothing at all,
- * which is what keeps "upstream, untouched" true, and (b) every non-default
- * palette overrides each surface upstream hard-codes in blue — including the
- * two `@keyframes` sets, which cannot be recoloured by a filter.
- */
+/** Verify the shared flat track and each preset, including the default fallback. */
+import { PIXEL_CSS } from '../src/client/pixel-styles.js'
+import { CSS } from '../src/client/styles.js'
 import { DEFAULT_PALETTE_ID, PALETTES, paletteById, paletteCss, paletteOrDefault } from '../src/client/palettes.js'
 
 let pass = 0
@@ -30,34 +25,17 @@ check('每套非默认配色都生成了规则', themed.every((p) => css.include
 
 for (const palette of themed) {
   const scope = `.re-effort[data-palette="${palette.id}"]`
-  const light = `body:not([data-ds-dark-theme]) ${scope}`
-  check(
-    `${palette.id}：轨道和辉光覆盖所有配色`,
-    css.includes(`${scope} .re-effort-track`)
-      && css.includes(`${scope} .re-effort-flare`),
-  )
-  check(`${palette.id}：浅色那几条带正确的 body 前缀`, css.includes(`${light} .re-effort-track `))
-  check(
-    `${palette.id}：顶档呼吸的两条 keyframes 都按配色重写了`,
-    css.includes(`@keyframes re-effort-dark-breathe-${palette.id}`)
-      && css.includes(`@keyframes re-effort-light-breathe-${palette.id}`)
-      && css.includes(`animation-name: re-effort-dark-breathe-${palette.id}`)
-      && css.includes(`animation-name: re-effort-light-breathe-${palette.id}`),
-  )
-  check(
-    `${palette.id}：呼吸帧用的是自己的颜色，不是上游的蓝紫`,
-    css.includes(`0 0 21px rgba(${palette.glow}, .5)`) && !css.includes('111, 66, 255'),
-  )
+  check(palette.id + '：轨道和点阵使用相同的配色', css.includes(scope + ' { --re-accent: ' + palette.accent + '; }')
+    && PIXEL_CSS.includes('background-color: var(--re-accent)'))
+  check(palette.id + '：浅色与深色共用纯色轨道', PIXEL_CSS.includes(scope) && !PIXEL_CSS.includes('data-ds-dark-theme'))
+  check(palette.id + '：顶档保留点阵且无装饰效果', PIXEL_CSS.includes('.re-depth-canvas') && !/gradient\(|shadow|filter:/.test(PIXEL_CSS))
+  check(palette.id + '：配色预览与实际颜色一致', palette.swatch === palette.accent && /^#[0-9a-f]{6}$/.test(palette.swatch))
 }
 
-check(
-  'reduced-motion 的关闭被重新声明（否则会压过上游的 opt-out）',
-  /@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none/.test(css),
-)
-check(
-  'reduced-motion 那条的特异性高于 animation-name 那条',
-  css.includes('body .re-effort[data-palette] .re-effort-slider[data-top] .re-effort-track { animation: none; }'),
-)
+check('滑块仅在允许动态时启用过渡', /@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition:/.test(PIXEL_CSS))
+check('色板仅在允许动态时启用动效', /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation:/.test(CSS))
+check('插件样式无渐变、玻璃和阴影', !/gradient\(|backdrop-filter|box-shadow/i.test(CSS + PIXEL_CSS))
+check('插件内容区无自建滚动', !/overflow(?:-[xy])?\s*:\s*(auto|scroll)|::-webkit-scrollbar|scrollbar-width/i.test(CSS + PIXEL_CSS))
 check('未知 id 回落到默认（不会把滑块弄坏）', paletteOrDefault('nope').id === DEFAULT_PALETTE_ID)
 check('未知 id 的 hue 是 null → 走逐字路径', paletteOrDefault('nope').hue === null)
 check('每套非默认配色都有 5 个深色渐变停靠点', themed.every((p) => p.dark.length === 5))
