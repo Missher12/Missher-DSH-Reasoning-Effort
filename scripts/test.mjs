@@ -4,7 +4,7 @@
  * The suites are TypeScript because they import the plugin's own modules, so
  * each one is bundled with esbuild into `.test-build/` and then executed by
  * node. Nothing here needs a DOM: the modules under test (`levels`,
- * `palettes`, `selection`) are deliberately free of React and of the canvas.
+ * `palettes`, `selection`) are deliberately free of the host runtime.
  *
  * Usage: node scripts/test.mjs
  */

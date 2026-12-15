@@ -48,7 +48,7 @@
     { id: 'off', name: 'Off' }, { id: 'low', name: 'Low' },
     { id: 'high', name: 'High' }, { id: 'max', name: 'Max' },
   ]
-  const state = {
+  let state = {
     current: { provider: 'p', model: 'm', reasoningEffort: 'high' },
     routable: [], failures: [],
     groups: [{ id: 'p', name: 'P', models: [{ id: 'm', name: 'Model M', reasoning: { defaultEffort: 'high', efforts: LEVELS } }] }],
@@ -58,7 +58,10 @@
   const directory = {
     store: { subscribe: (l) => { listeners.add(l); return () => listeners.delete(l) }, getSnapshot: () => state },
     load: async () => state,
-    select: async () => {},
+    select: async current => {
+      state = { ...state, current }
+      for (const update of listeners) update()
+    },
   }
   const directories = { directoryFor: () => directory }
 
@@ -162,8 +165,53 @@
 
       const trackOf = () => {
         const el = document.querySelector('.re-effort.re-depth .re-depth-track')
-        if (!el || getComputedStyle(el).backgroundImage !== 'none') throw new Error('轨道必须为纯色')
-        return getComputedStyle(el).backgroundColor
+        const ramp = el.querySelector('linearGradient')
+        const fill = el.querySelector('rect')
+        check('渐变只覆盖已填充部分', !!ramp && fill?.getAttribute('fill') === 'url(#' + ramp.id + ')'
+          && close(rect(fill).width, rect(el).width) && close(rect(fill).height, rect(el).height), true)
+        const stops = [...el.querySelectorAll('stop')]
+        check('填充浓度对应设置里的三道色标', stops.map(s => Number(getComputedStyle(s).stopOpacity)),
+          [...document.querySelectorAll('.re-bars i')].map(i => Number(getComputedStyle(i).opacity)))
+        check('从浅到深过渡至圆点', stops.map(s => s.offset.baseVal), [0, .5, 1])
+        const colors = stops.map(s => getComputedStyle(s).stopColor)
+        check('三档共用选中的颜色', new Set(colors).size, 1)
+        return colors[0] || ''
+      }
+      const track = effortRoot.querySelector('.re-depth-track')
+      const slider = effortRoot.querySelector('.re-depth-slider')
+      const thumb = effortRoot.querySelector('.re-depth-thumb')
+      const input = effortRoot.querySelector('.re-depth-input')
+      const rect = el => el.getBoundingClientRect()
+      const close = (a, b) => Math.abs(a - b) < .1
+      const concentric = () => close(rect(track).right - rect(thumb).right, 4)
+        && close(rect(thumb).top - rect(track).top, 4) && close(rect(track).bottom - rect(thumb).bottom, 4)
+      check('24px 胶囊和 16px 圆点', [rect(slider).height, rect(thumb).width, rect(thumb).height], [24, 16, 16])
+      check('纯白圆点', getComputedStyle(thumb).backgroundColor, 'rgb(255, 255, 255)')
+      check('同心包裹 4px', concentric(), true)
+      check('圆角填充不裁切', [getComputedStyle(track).borderRadius, getComputedStyle(track).clipPath], ['12px', 'none'])
+      const dialog = slider.closest('.re-model-menu[role="dialog"]')
+      const beam = dialog.parentElement
+      const shell = beam.parentElement
+      const beamStyle = () => shell.querySelector('style').textContent
+      const isLit = () => beam.hasAttribute('data-active')
+      const fitsShell = () => [beam, dialog].every(el => ['left', 'top', 'width', 'height']
+        .every(key => close(rect(el)[key], rect(shell)[key]))) && rect(dialog).height > 0
+      check('定位壳包裹整张常规流对话卡', shell.matches('.re-model-menu-shell') && getComputedStyle(shell).position === 'absolute'
+        && getComputedStyle(dialog).position === 'relative' && fitsShell(), true)
+      check('整卡内缘光效与圆角', beam.matches('.re-model-menu-beam[data-beam]') && getComputedStyle(beam).overflow === 'hidden'
+        && getComputedStyle(beam).borderRadius === '16px' && Number(getComputedStyle(beam).getPropertyValue('--beam-strength')) === .7, true)
+      check('普通档不亮，滑轨只有填充 SVG', !isLit() && slider.querySelectorAll('svg').length === 1
+        && slider.querySelector('svg') === track && !slider.querySelector('canvas'), true)
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+      const settleSlider = async () => {
+        await wait(240)
+        for (const anim of slider.getAnimations({ subtree: true })) {
+          if (anim instanceof CSSTransition) anim.finish()
+        }
+      }
+      const key = async key => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+        await settleSlider()
       }
       const expectedTrack = (accent) => {
         const probe = document.createElement('div')
@@ -173,9 +221,16 @@
         probe.remove()
         return expected
       }
+      const checkEffortColors = (name, expected) => {
+        const selectors = ['.re-model-effort', '.re-model-row-effort', '.re-depth-value', '.re-depth-mapping']
+        check(name + ' · 外部档位、模型行、滑块档位和实际档位同色',
+          selectors.map(selector => getComputedStyle(document.querySelector(selector)).color),
+          selectors.map(() => expected))
+      }
       check('配色原行展开', !tray.hidden && row.offsetHeight === rowHeight, true)
       const before = trackOf()
-      out.push('  轨道(violet): ' + before.slice(0, 110))
+      checkEffortColors('默认蓝', before)
+      const modelColor = getComputedStyle(document.querySelector('.re-model-name')).color
 
       green.click()
       setTimeout(() => { try {
@@ -189,9 +244,9 @@
         check('轨道变成绿色系', now === expectedTrack('#1fa055'), true)
         check('翠绿色块 aria-checked=true', green.getAttribute('aria-checked'), 'true')
 
-        const label = document.querySelector('.re-model-effort')
-        const neutral = getComputedStyle(label).color
-        check('档位文字使用宿主中性色', neutral, 'rgb(68, 68, 68)')
+        checkEffortColors('翠绿', now)
+        check('模型名保留宿主配色', getComputedStyle(document.querySelector('.re-model-name')).color, modelColor)
+        check('思考深度标题保留中性色', getComputedStyle(document.querySelector('.re-depth-label')).color, 'rgb(68, 68, 68)')
         check('静默色标跟随翠绿', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#1fa055'))
         check('点选后收起并归还焦点', tray.hidden && document.activeElement === reveal, true)
         reveal.click()
@@ -205,33 +260,94 @@
           const purple = trackOf()
           out.push('  轨道(violet): ' + purple.slice(0, 110))
           check('紫色确实生效（不同于初始轨道）', purple !== before, true)
-          check('紫色像素轨道符合选中颜色', purple === expectedTrack('#7a2ec4'), true)
-          const textColor2 = getComputedStyle(document.querySelector('.re-model-effort')).color
-          out.push('  档位文字色: ' + textColor2)
-          check('档位文字保持可读', textColor2, neutral)
+          check('紫色轨道符合选中颜色', purple === expectedTrack('#7a2ec4'), true)
+          checkEffortColors('紫色', purple)
           check('静默色标跟随紫色', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#7a2ec4'))
           reveal.click()
           check('落盘 violet', store.get('dsh-reasoning-effort.palette'), 'violet')
 
           out.push('—— 切回「上游原样」——')
           upstream.click()
-          setTimeout(() => { try {
+          setTimeout(async () => { try {
             const r4 = document.querySelector('.re-effort')
             check('data-palette 回到 upstream', r4 && r4.getAttribute('data-palette'), 'upstream')
             const back = trackOf()
             out.push('  轨道(upstream): ' + back.slice(0, 110))
-            check('回到初始像素轨道及默认蓝色', back === before && back === expectedTrack('#4d70ff'), true)
+            check('回到初始轨道及默认蓝色', back === before && back === expectedTrack('#4d70ff'), true)
             check('静默色标回到默认蓝', getComputedStyle(document.querySelector('.re-bars i')).backgroundColor, expectedTrack('#4d70ff'))
-            check('档位文字保持中性色', getComputedStyle(label).color, neutral)
+            checkEffortColors('恢复默认蓝', back)
             check('配色收起行高不变', row.offsetHeight, rowHeight)
+            await key('End')
+            check('满档填满整条轨道', close(rect(track).width, rect(slider).width) && concentric(), true)
+            check('满档保留所选渐变', trackOf(), before)
+            checkEffortColors('圆点满档', before)
+            check('满档只点亮整张卡，滑轨没有外环', isLit() && fitsShell() && slider.querySelectorAll('svg').length === 1
+              && !slider.querySelector('canvas') && beam.querySelector('[data-beam-bloom]')?.parentElement === beam, true)
+            const light = beamStyle()
+            document.body.setAttribute('data-ds-dark-theme', '')
+            await wait(80)
+            check('跟随宿主切到深色', isLit() && beamStyle() !== light && fitsShell(), true)
+            document.body.removeAttribute('data-ds-dark-theme')
+            await wait(80)
+            check('恢复浅色不重建对话框', beamStyle() === light && slider.closest('[data-beam]') === beam, true)
+            const pointer = type => input.dispatchEvent(new PointerEvent(type, {
+              pointerId: 17, clientX: rect(slider).left + 12, bubbles: true, cancelable: true,
+            }))
+            pointer('pointerdown')
+            await wait(80)
+            check('未松手时回拉即可熄灭', !beam.hasAttribute('data-re-lit') && !isLit(), true)
+            pointer('pointercancel')
+            await wait(80)
+            check('取消拖动后恢复已提交的满档', beam.hasAttribute('data-re-lit') && slider.dataset.top === 'true', true)
+            const [dot, block] = document.querySelectorAll('.re-slider-style [role=radio]')
+            const styleKey = 'dsh-reasoning-effort.style'
+            const height = rect(dialog).height
+            check('默认圆点流光', dot.getAttribute('aria-checked'), 'true')
+            block.click()
+            await settleSlider()
+            check('保存方块粒子选择', store.get(styleKey), 'particles')
+            check('切换样式保留配色和满档', store.get('dsh-reasoning-effort.palette') === 'upstream' && input.value === input.max, true)
+            checkEffortColors('方块满档', before)
+            const changePalette = async newValue => {
+              window.dispatchEvent(new StorageEvent('storage', { key: 'dsh-reasoning-effort.palette', newValue }))
+              await wait(50)
+            }
+            await changePalette('#9746dd')
+            checkEffortColors('方块自定义色', expectedTrack('#9746dd'))
+            check('经典方块尺寸', [rect(thumb).width, rect(thumb).height, rect(track).height], [17, 20, 20])
+            check('方块满档与右端齐平', close(rect(thumb).right, rect(slider).right), true)
+            check('方块不启动整卡光效且浮层不跳动', !beam.hasAttribute('data-re-lit') && close(rect(dialog).height, height), true)
+            const canvas = slider.querySelector('canvas')
+            check('满档粒子响应减少动态效果', canvas?.dataset.animation,
+              matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced-motion' : 'running')
+            dot.click()
+            await settleSlider()
+            checkEffortColors('换回圆点保留自定义色', expectedTrack('#9746dd'))
+            check('换回圆点立即清理粒子', canvas?.dataset.animation === 'stopped' && !slider.querySelector('canvas')
+              && beam.hasAttribute('data-re-lit') && concentric(), true)
+            dot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+            await wait(80)
+            check('键盘切换风格', block.getAttribute('aria-checked') === 'true' && document.activeElement === block, true)
+            await key('Home')
+            check('非满档没有粒子并与左端齐平', !slider.querySelector('canvas') && close(rect(thumb).left, rect(slider).left), true)
+            window.dispatchEvent(new StorageEvent('storage', { key: styleKey, newValue: 'invalid' }))
+            await wait(80)
+            check('未知风格回到圆点', dot.getAttribute('aria-checked') === 'true' && rect(thumb).width === 16, true)
+            check('关闭时清空填充并停止点亮', !isLit() && getComputedStyle(track).opacity === '0', true)
+            trigger.click()
+            await wait(50)
+            check('浮层已收起', !!document.querySelector('.re-effort'), false)
+            await changePalette('green')
+            check('浮层收起时外部档位也立即换色', getComputedStyle(trigger.querySelector('.re-model-effort')).color, expectedTrack('#1fa055'))
+            check('无运行时错误', errors, [])
           } catch (e) { out.push('  ! 抛错: ' + e.message) } finally { finish() } }, 150)
-        } catch (e) { out.push('  ! 抛错: ' + e.message) } finally { /* 上面的 finish 负责收尾 */ } }, 150)
-      } catch (e) { out.push('  ! 内层抛错: ' + (e && e.stack || e)) } finally { finish() } }, 150)
+        } catch (e) { out.push('  ! 抛错: ' + e.message) ; finish() } }, 150)
+      } catch (e) { out.push('  ! 内层抛错: ' + (e && e.stack || e)); finish() } }, 150)
     } catch (e) { out.push('  ! 外层抛错: ' + (e && e.stack || e)); finish() } }, 150)
   } catch (e) { out.push('  ! 延时体抛错: ' + (e && e.stack || e)); finish() } }, 200)
 
   // 兜底：无论中途出什么事，都把已经收集到的结果打出来
-  setTimeout(() => { if (!window.__RESULT__) { out.push('  ! 兜底触发：流程没走到 finish'); finish() } }, 2500)
+  setTimeout(() => { if (!window.__RESULT__) { out.push('  ! 兜底触发：流程没走到 finish'); finish() } }, 4000)
 
   function finish() {
     check('无异常或提前退出', !out.some(line => line.includes('  ! ')), true)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.16 — 2026-12-15
+
+- Choose Dot glow or Pixel block in General Settings. At maximum depth, the model panel glows or the track shows particles. Both styles respect reduced motion.
+- The model button, panel row and both levels above the slider now follow the selected preset or custom colour. The button updates even when the panel is closed.
+- Keep the chosen level, thumb position and colour when switching styles. The gradient follows the thumb and fills the track at maximum depth.
+
 ## 1.0.15 — 2026-12-15
 
 - Support DSH 0.3.0-rc.2 (prerelease). Tested in an isolated Web host on Intel macOS with local simulated models.

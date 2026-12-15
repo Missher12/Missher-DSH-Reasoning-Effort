@@ -45,6 +45,10 @@ sandbox.globalThis = sandbox
 /** Enough of React that a factory-time reference would resolve; no rendering happens. */
 const reactStub = {
   createElement: () => null,
+  forwardRef: (fn) => fn,
+  useId: () => ':r0:',
+  jsx: () => null,
+  jsxs: () => null,
   Fragment: Symbol('Fragment'),
   useState: (value) => [typeof value === 'function' ? value() : value, () => undefined],
   useEffect: () => undefined,

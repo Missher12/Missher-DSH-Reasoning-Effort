@@ -1,5 +1,5 @@
 /**
- * End-to-end check of the particle-palette chain, in a real browser.
+ * End-to-end check of the slider and palette, in a real browser.
  *
  * The unit suites cover `palettes.ts` in isolation, but nothing there renders a
  * React component or computes a style — so "click a swatch and the slider
@@ -8,7 +8,7 @@
  * clicks a swatch, and asserts the rendered result:
  *
  *   click → palette store → data-palette → track background → persisted →
- *   aria-checked → collapsed colour bars and neutral effort label
+ *   aria-checked → collapsed colour bars and matching effort labels
  *
  * React comes from this package's development dependencies. REACT_FROM and
  * CHROME_PATH can override the dependencies and browser executable; Chrome

@@ -10,8 +10,9 @@
  *
  * @module dsh-reasoning-effort/client
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes, ComponentType, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { BorderBeam } from 'border-beam'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -30,11 +31,11 @@ import {
   zh,
   type ReasoningEffortTranslate,
 } from './locales.js'
-import { CSS } from './styles.js'
-import { PIXEL_CSS } from './pixel-styles.js'
+import { BEAM_CSS, CSS } from './styles.js'
+import { SLIDER_CSS } from './slider-styles.js'
+import { PixelField } from './pixel-field.js'
 import { Back, Choices, Chevron, GuidePages } from './controls.js'
 import { registerModelSettings } from './model-settings.js'
-import { PixelField } from './pixel-field.js'
 import { displayLevelName, effortStops, levelsText, type EffortStop } from './levels.js'
 import { positionModelMenu } from './menu-position.js'
 import { requireAcceptedSelection, unsupportedEffort } from './selection.js'
@@ -271,6 +272,7 @@ const ENABLED_STORAGE_KEY = 'dsh-reasoning-effort.enabled'
 const LEGACY_ENABLED_STORAGE_KEY = '@dsh-external/dsh-reasoning-effort.enabled'
 /** LOCAL ADDITION: particle palette id. */
 const PALETTE_STORAGE_KEY = 'dsh-reasoning-effort.palette'
+const STYLE_STORAGE_KEY = 'dsh-reasoning-effort.style'
 /**
  * Services this half must hold before the seat can register.
  *
@@ -324,7 +326,7 @@ const enabledStore = {
   },
 }
 
-/** Particle palette preference, synchronized across tabs. */
+/** Slider palette preference, synchronized across tabs. */
 function validPalette(id: string): boolean {
   return /^#[0-9a-f]{6}$/i.test(id) || PALETTES.some(palette => palette.id === id)
 }
@@ -333,42 +335,34 @@ function paletteColor(id: string): string {
   return /^#[0-9a-f]{6}$/i.test(id) ? id : paletteOrDefault(id).accent
 }
 
-function readPalettePreference(): string {
+function appearancePreference(key: string, fallback: string, valid: (id: string) => boolean) {
+  let value = fallback
   try {
-    const stored = window.localStorage.getItem(PALETTE_STORAGE_KEY)
-    // Anything unrecognised (a palette removed in a later version, hand-edited
-    // storage) falls back to the upstream default instead of breaking the slider.
-    return stored !== null && validPalette(stored)
-      ? stored
-      : DEFAULT_PALETTE_ID
-  } catch {
-    return DEFAULT_PALETTE_ID
+    const stored = window.localStorage.getItem(key)
+    if (stored !== null && valid(stored)) value = stored
+  } catch { /* Use the default when storage is unavailable. */ }
+
+  const listeners = new Set<() => void>()
+  return {
+    getSnapshot: () => value,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    set: (id: string | null, persist = true) => {
+      const next = id !== null && valid(id) ? id : fallback
+      if (value === next) return
+      value = next
+      if (persist) {
+        try { window.localStorage.setItem(key, next) } catch { /* Keep the choice in this tab. */ }
+      }
+      listeners.forEach(listener => listener())
+    },
   }
 }
 
-let palettePreference = readPalettePreference()
-const paletteListeners = new Set<() => void>()
-
-const paletteStore = {
-  getSnapshot: () => palettePreference,
-  subscribe: (listener: () => void) => {
-    paletteListeners.add(listener)
-    return () => paletteListeners.delete(listener)
-  },
-  set: (id: string, persist = true) => {
-    const next = validPalette(id) ? id : DEFAULT_PALETTE_ID
-    if (palettePreference === next) return
-    palettePreference = next
-    if (persist) {
-      try {
-        window.localStorage.setItem(PALETTE_STORAGE_KEY, next)
-      } catch {
-        // The current page still follows the choice when storage is unavailable.
-      }
-    }
-    paletteListeners.forEach((listener) => listener())
-  },
-}
+const paletteStore = appearancePreference(PALETTE_STORAGE_KEY, DEFAULT_PALETTE_ID, validPalette)
+const styleStore = appearancePreference(STYLE_STORAGE_KEY, 'beam', id => id === 'beam' || id === 'particles')
 
 function currentModel(state: ModelDirectoryState) {
   if (state.current === null) return undefined
@@ -380,7 +374,34 @@ function clampIndex(value: number, count: number): number {
   return Math.max(0, Math.min(count - 1, Math.round(value)))
 }
 
+// Mount only at maximum depth. Leaving this style or the menu stops the renderer.
+function ParticleTrack({ color }: { color: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const field = new PixelField(canvas, motion)
+    field.setColor(color)
+    field.setActive(true)
+    const resize = new ResizeObserver(() => field.resize())
+    resize.observe(canvas)
+    const sync = () => field.sync()
+    document.addEventListener('visibilitychange', sync)
+    motion.addEventListener('change', sync)
+    return () => {
+      resize.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+      motion.removeEventListener('change', sync)
+      field.setActive(false)
+    }
+  }, [color])
+  return <canvas ref={canvasRef} className="re-depth-canvas" aria-hidden="true" />
+}
+
 interface EffortSliderProps {
+  readonly palette: string
+  readonly particles: boolean
   readonly levels: readonly EffortStop[]
   readonly selectedPosition: number
   readonly selectedName: string
@@ -389,16 +410,17 @@ interface EffortSliderProps {
   readonly busy: boolean
   readonly error: string | null
   readonly onSelect: (stop: EffortStop, position: number) => void
+  readonly onTopChange?: (top: boolean | null) => void
   readonly t: ReasoningEffortTranslate
 }
 
-function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, invalidEffort, busy, error, onSelect, t }: EffortSliderProps) {
+function EffortSlider({ palette, particles, levels, selectedPosition, selectedName, mappedEffort, invalidEffort, busy, error, onSelect, onTopChange, t }: EffortSliderProps) {
   const [dragPreview, setPreview] = useState(selectedPosition)
   const [dragging, setDragging] = useState(false)
-  /* LOCAL ADDITION: the palette both scopes the generated CSS and drives the canvas. */
-  const palette = useSyncExternalStore(paletteStore.subscribe, paletteStore.getSnapshot)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fillId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  const thumbRef = useRef<HTMLSpanElement>(null)
+  const grabOffset = useRef(0)
   const previewFrameRef = useRef<number | null>(null)
   const previewRef = useRef(selectedPosition)
   const lastPointerXRef = useRef(0)
@@ -407,37 +429,18 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
   const globalPointerMoveRef = useRef<((event: PointerEvent) => void) | null>(null)
   const globalPointerEndRef = useRef<((event: PointerEvent) => void) | null>(null)
   const globalPointerCancelRef = useRef<((event: PointerEvent) => void) | null>(null)
-  const pixelsRef = useRef<PixelField | null>(null)
-  const preview = dragging ? dragPreview : selectedPosition
   const count = levels.length
-  const isTop = invalidEffort === undefined && clampIndex(preview, count) === count - 1
+  const raw = dragging ? dragPreview : selectedPosition
+  const index = clampIndex(raw, count)
+  // Keep the stored fractional position. A committed top stop fills the capsule.
+  const isTop = (invalidEffort === undefined || dragging) && index === count - 1
+    && (!dragging || raw >= count - 1)
+  const preview = isTop ? count - 1 : raw
+  const empty = dragging ? preview === 0 : invalidEffort !== undefined || index === 0
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (canvas === null) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const pixels = new PixelField(canvas, reduced)
-    pixelsRef.current = pixels
-    pixels.setColor(paletteColor(paletteStore.getSnapshot()))
-    const resize = new ResizeObserver(() => pixels.resize())
-    if (canvas.parentElement) resize.observe(canvas.parentElement)
-    const sync = () => pixels.sync()
-    document.addEventListener('visibilitychange', sync)
-    reduced.addEventListener('change', sync)
-    return () => {
-      pixels.setActive(false)
-      pixels.sync()
-      resize.disconnect()
-      document.removeEventListener('visibilitychange', sync)
-      reduced.removeEventListener('change', sync)
-      pixelsRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    pixelsRef.current?.setColor(paletteColor(palette))
-  }, [palette])
-  useEffect(() => { pixelsRef.current?.setActive(isTop) }, [isTop])
+  const draggingTop = dragging ? isTop : null
+  useLayoutEffect(() => { onTopChange?.(draggingTop) }, [onTopChange, draggingTop])
+  useLayoutEffect(() => () => onTopChange?.(null), [onTopChange])
 
   const commit = (raw: number) => {
     const stop = levels[clampIndex(raw, count)]
@@ -445,12 +448,14 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
   }
 
   const rawFromPointer = (input: HTMLInputElement, clientX: number) => {
-    const bounds = input.getBoundingClientRect()
-    if (bounds.width <= 0 || levels.length < 2) return previewRef.current
-    return Math.max(
-      0,
-      Math.min(levels.length - 1, (clientX - bounds.left) / bounds.width * (levels.length - 1)),
-    )
+    // The dot has a 4px margin. The classic thumb travels flush to the ends.
+    const bounds = input.parentElement?.getBoundingClientRect()
+    if (!bounds) return previewRef.current
+    const span = particles && thumbRef.current ? thumbRef.current.offsetWidth : bounds.height
+    const travel = bounds.width - span
+    if (travel <= 0 || levels.length < 2) return previewRef.current
+    const offset = clientX - bounds.left - grabOffset.current - span / 2
+    return Math.max(0, Math.min(1, offset / travel)) * (levels.length - 1)
   }
 
   const queuePointerPreview = (raw: number) => {
@@ -463,6 +468,11 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
   }
 
   const beginDragging = (input: HTMLInputElement, pointerId: number, clientX: number) => {
+    if (pointerActiveRef.current) return
+    // Keep the grabbed point under the pointer, including at both end stops.
+    const thumb = thumbRef.current?.getBoundingClientRect()
+    grabOffset.current = thumb && clientX >= thumb.left && clientX <= thumb.right
+      ? clientX - (thumb.left + thumb.width / 2) : 0
     pointerActiveRef.current = true
     activePointerIdRef.current = pointerId
     setDragging(true)
@@ -547,10 +557,9 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
     commit(target)
   }
 
-  const progress = preview / (count - 1) * 100
-  const style = { '--re-progress': `${progress}%`, '--re-strength': `${25 + progress * .75}%` } as CSSProperties
+  const style = { '--re-ratio': preview / (count - 1) } as CSSProperties
 
-  const previewStop = levels[clampIndex(preview, count)]
+  const previewStop = levels[index]
   const previewName = dragging ? displayLevelName(previewStop.rung, t) : selectedName
   const mapped = dragging ? previewStop.send : mappedEffort
   const actualLabel = mapped === undefined ? undefined : t('effort.actual', { effort: mapped })
@@ -564,7 +573,6 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
       className={`re-effort re-depth has-readout${dragging ? ' is-dragging' : ''}${busy ? ' is-busy' : ''}${error === null ? '' : ' is-error'}`}
       data-palette={palette}
       data-top={isTop ? 'true' : undefined}
-      style={palette === DEFAULT_PALETTE_ID || palette.startsWith('#') ? { '--re-accent': paletteColor(palette) } as CSSProperties : undefined}
       title={title}
     >
       {/* Visual duplicate of the range input's aria-valuetext, so it is hidden
@@ -579,11 +587,22 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
       <div className="re-depth-speed" aria-hidden="true"><span>{t('effort.faster')}</span><span>{t('effort.smarter')}</span></div>
       <div
         className="re-depth-slider"
+        data-particles={particles || undefined}
         data-top={isTop ? 'true' : undefined}
+        data-empty={empty ? 'true' : undefined}
         style={style}
       >
-        <div className="re-depth-track" aria-hidden="true" />
-        <canvas ref={canvasRef} className="re-depth-canvas" hidden={!isTop} aria-hidden="true" />
+        <svg className="re-depth-track" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id={fillId}>
+              <stop offset="0%" stopOpacity="var(--re-tint-low)" />
+              <stop offset="50%" stopOpacity="var(--re-tint-mid)" />
+              <stop offset="100%" />
+            </linearGradient>
+          </defs>
+          <rect width="100%" height="100%" fill={`url(#${fillId})`} />
+        </svg>
+        {particles && isTop && <ParticleTrack color={paletteColor(palette)} />}
         <input
           ref={inputRef}
           className="re-depth-input"
@@ -608,7 +627,7 @@ function EffortSlider({ levels, selectedPosition, selectedName, mappedEffort, in
           }}
           onKeyDown={onKeyDown}
         />
-        <span className="re-depth-thumb" aria-hidden="true" />
+        <span ref={thumbRef} className="re-depth-thumb" aria-hidden="true" />
       </div>
       {error === null ? null : <span className="re-effort-sr" role="status">{error}</span>}
     </div>
@@ -751,6 +770,28 @@ function AdvancedModelSelect({
   const [guidanceBusy, setGuidanceBusy] = useState(false)
   const [guidanceFailed, setGuidanceFailed] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
+  const palette = useSyncExternalStore(paletteStore.subscribe, paletteStore.getSnapshot)
+  const particles = useSyncExternalStore(styleStore.subscribe, styleStore.getSnapshot) === 'particles'
+  const [draggingTop, setDraggingTop] = useState<boolean | null>(null)
+  const [dshTheme, setDshTheme] = useState<'dark' | 'light'>('light')
+  const [reducedMotion, setReducedMotion] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) return
+    const body = document.body
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => {
+      setDshTheme(body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light')
+      setReducedMotion(motion.matches)
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+    motion.addEventListener('change', sync)
+    return () => {
+      observer.disconnect()
+      motion.removeEventListener('change', sync)
+    }
+  }, [open])
   const [effortRequest, setEffortRequest] = useState<EffortRequest | null>(null)
   const activeRequest = effortRequest?.directory === controller
     && effortRequest.provider === state.current?.provider && effortRequest.model === state.current.model
@@ -815,6 +856,8 @@ function AdvancedModelSelect({
   const position = preferredChoice?.position
   const selectedPosition = position !== undefined && position >= 0 && position <= levels.length - 1
     && Math.round(position) === preferred ? position : selectedIndex
+  const settledTop = levels.length >= 2 && invalidEffort === undefined && selectedPosition === levels.length - 1
+  const beamActive = !particles && !modelsOpen && !panelOpen && levels.length >= 2 && (draggingTop ?? settledTop)
   const visualId = preferred >= 0 ? preferredChoice?.rung : effective
   const effortName = invalidEffort !== undefined ? t('effort.invalid', { effort: invalidEffort })
     : visualId == null ? t('model.defaultEffort') : displayLevelName(visualId, t)
@@ -962,7 +1005,13 @@ function AdvancedModelSelect({
   )
 
   return (
-    <div ref={rootRef} className="re-model-root" onKeyDown={onKeyDown}>
+    <div
+      ref={rootRef}
+      className="re-model-root"
+      data-palette={palette}
+      style={palette === DEFAULT_PALETTE_ID || palette.startsWith('#') ? { '--re-accent': paletteColor(palette) } as CSSProperties : undefined}
+      onKeyDown={onKeyDown}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -987,144 +1036,167 @@ function AdvancedModelSelect({
       </button>
 
       {open ? (
-        <div ref={menuRef} className="re-model-menu" data-guidance-card={!modelsOpen && guidance?.needsGuide ? 'true' : undefined} data-guidance-expanded={!modelsOpen && guidance?.needsGuide && panelOpen ? 'true' : undefined} data-depth-card={!modelsOpen && levels.length >= 2 && !guidance?.needsGuide ? 'true' : undefined} role="dialog" aria-label={t('model.menuAria')} aria-busy={busy}>
-          {modelsOpen ? (
-            <div className="re-model-pane">
-              <div className="re-subhead">
-                <Back t={t} onClick={() => setModelsOpen(false)} />
-                <span>{t('model.select')}</span>
-              </div>
-              <Choices label={t('model.select')} t={t} busy={busy} className="re-model-list"
-                search={t('model.search')}
-                empty={state.status === 'loading' ? t('model.loading') : state.groups.some(g => g.models.length) ? t('model.empty') : t('model.none')}
-                items={state.groups.flatMap(group => group.models.map(model => ({
-                  id: JSON.stringify([group.id, model.id]), label: model.name, detail: group.name,
-                  title: [model.name, group.name, model.description].filter(Boolean).join('\n'),
-                  selected: state.current?.provider === group.id && state.current.model === model.id,
-                  onChoose: () => void chooseModel(group.id, model),
-                })))} />
-              {invalidEffortNotice}
-              {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
-            </div>
-          ) : (
-            <ContextBudgetMenu key={preferenceKey} rpc={contextBudgetRpc} hideTrigger={panelOpen}
-              route={provider && modelId ? { sessionId, provider, model: modelId } : undefined}
-              locked={locked || busy || awaitingProjection} t={t}>
-              {guidance?.needsGuide && !panelOpen ? (
-                <div className="re-adapt-heading">
-                  <div className="re-adapt-title" title={guidance.reason === 'missing' ? t('effort.unavailable') : t('guidance.mismatch')}>
-                    {guidance.reason === 'missing' ? t('guidance.noLevels') : t('guidance.levelMismatch')}
+        <div ref={menuRef} className="re-model-menu-shell">
+          <BorderBeam
+            size="pulse-inner"
+            colorVariant="colorful"
+            strength={0.7}
+            borderRadius={16}
+            theme={dshTheme}
+            active={beamActive}
+            data-re-lit={beamActive ? '' : undefined}
+            duration={reducedMotion ? 0 : undefined}
+            css={BEAM_CSS}
+            className="re-model-menu-beam"
+          >
+            <div
+              className="re-model-menu"
+              data-guidance-card={!modelsOpen && guidance?.needsGuide ? 'true' : undefined}
+              data-guidance-expanded={!modelsOpen && guidance?.needsGuide && panelOpen ? 'true' : undefined}
+              data-depth-card={!modelsOpen && levels.length >= 2 && !guidance?.needsGuide ? 'true' : undefined}
+              role="dialog"
+              aria-label={t('model.menuAria')}
+              aria-busy={busy}
+            >
+              {modelsOpen ? (
+                <div className="re-model-pane">
+                  <div className="re-subhead">
+                    <Back t={t} onClick={() => setModelsOpen(false)} />
+                    <span>{t('model.select')}</span>
                   </div>
+                  <Choices label={t('model.select')} t={t} busy={busy} className="re-model-list"
+                    search={t('model.search')}
+                    empty={state.status === 'loading' ? t('model.loading') : state.groups.some(g => g.models.length) ? t('model.empty') : t('model.none')}
+                    items={state.groups.flatMap(group => group.models.map(model => ({
+                      id: JSON.stringify([group.id, model.id]), label: model.name, detail: group.name,
+                      title: [model.name, group.name, model.description].filter(Boolean).join('\n'),
+                      selected: state.current?.provider === group.id && state.current.model === model.id,
+                      onChoose: () => void chooseModel(group.id, model),
+                    })))} />
+                  {invalidEffortNotice}
+                  {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
                 </div>
-              ) : null}
-              <div className="re-model-content">
-                {!panelOpen && <div className="re-model-body">
-                  {levels.length >= 2 ? (
-                    <EffortSlider key={JSON.stringify([provider, modelId, ...offered])}
-                      levels={levels} selectedPosition={selectedPosition} selectedName={effortName}
-                      mappedEffort={effective !== undefined && offered.includes(effective) ? effective : undefined}
-                      invalidEffort={invalidEffort} busy={busy || awaitingProjection} error={activeRequest?.error ?? state.error}
-                      onSelect={chooseEffort} t={t} />
-                  ) : !guidance?.needsGuide ? (
-                    <div className="re-model-status">{t('effort.unavailable')}</div>
-                  ) : null}
-                  {teamOption?.(locked || busy || awaitingProjection, () => {
-                    close()
-                    triggerRef.current?.focus()
-                  })}
-                  {guidanceFailed ? <div className="re-model-status" role="status">{t('guidance.unavailable')}</div> : null}
-                </div>}
-                {guidance?.needsGuide && panelOpen && (
-                  <GuidePages t={t} back={() => setPanelOpen(false)}>
-                    <div className="re-adapt">
-                      <div className="re-adapt-copy">
-                        <div className="re-adapt-desc">
-                          {guidance.matched
-                            ? t('guidance.matched', {
-                                expected: levelsText(guidance.expected, t),
-                                current: levelsText(guidance.current, t),
-                                note: localizedNote,
-                              })
-                            : t('guidance.unmatched', {
-                                current: levelsText(guidance.current, t),
-                                note: localizedNote,
-                              })}
-                        </div>
-                      </div>
-                      {guidance.matched ? (
-                        <div className="re-adapt-panel-line">
-                          <span className="re-adapt-arrow">{levelsText(guidance.current, t)}</span>
-                          <span aria-hidden="true">→</span>
-                          <span className="re-adapt-arrow">{levelsText(guidance.expected, t)}</span>
-                        </div>
-                      ) : null}
-                      <div className="re-adapt-howto">{t('guidance.howto')}</div>
-                      <div className="re-adapt-switch-intro">{t('guidance.switch.intro')}</div>
-                      <ul className="re-adapt-switches">
-                        <li>{t('guidance.switch.thinkingFormat')}</li>
-                        <li>{t('guidance.switch.reasoningEffort')}</li>
-                        <li>{t('guidance.switch.developerRole')}</li>
-                        <li>{t('guidance.switch.replay')}</li>
-                      </ul>
-                      {localizedWarning === null ? null : (
-                        <div className="re-adapt-warning">{localizedWarning}</div>
-                      )}
-                      <div className="re-adapt-label">{t('guidance.paste')}</div>
-                      <pre className="re-adapt-yaml">{localizedSnippet}</pre>
-                      <div className="re-adapt-steps">
-                        <span>
-                          {t('guidance.step1.open')}<code>{configDocumentName(guidance.settingsPath)}</code>
-                          {guidance.settingsPath === null ? '' : t('guidance.step1.path', { path: guidance.settingsPath })}
-                          {t('guidance.step1.find')}<code>{guidance.entryPath}</code>
-                          {t('guidance.step1.list')}<code>{guidance.entryLine}</code>{t('guidance.step1.end')}
-                        </span>
-                        {guidance.mode === 'replace' ? (
-                          <span>
-                            {t('guidance.step2.replacePrefix')}<code>{guidance.entryLine}</code>
-                            {t('guidance.step2.replaceSuffix')}
-                          </span>
-                        ) : (
-                          <span>
-                            {t('guidance.step2.insertPrefix')}<code>id</code>
-                            {t('guidance.step2.insertSuffix')}
-                          </span>
-                        )}
-                        <span>{t('guidance.step3')}</span>
+              ) : (
+                <ContextBudgetMenu key={preferenceKey} rpc={contextBudgetRpc} hideTrigger={panelOpen}
+                  route={provider && modelId ? { sessionId, provider, model: modelId } : undefined}
+                  locked={locked || busy || awaitingProjection} t={t}>
+                  {guidance?.needsGuide && !panelOpen ? (
+                    <div className="re-adapt-heading">
+                      <div className="re-adapt-title" title={guidance.reason === 'missing' ? t('effort.unavailable') : t('guidance.mismatch')}>
+                        {guidance.reason === 'missing' ? t('guidance.noLevels') : t('guidance.levelMismatch')}
                       </div>
                     </div>
-                  </GuidePages>
-                )}
-                {guidance?.needsGuide ? (panelOpen ? (
-                  <div className="re-adapt-actions">
-                    <CopyButton className="re-adapt-apply" variant="primary" label={t('guidance.copy')}
-                      disabled={busy || guidanceBusy} text={() => localizedSnippet} t={t} />
-                    <CopyButton className="re-adapt-agent" variant="outline" label={t('agent.copy')}
-                      disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
+                  ) : null}
+                  <div className="re-model-content">
+                    {!panelOpen && <div className="re-model-body">
+                      {levels.length >= 2 ? (
+                        <EffortSlider key={JSON.stringify([provider, modelId, ...offered])}
+                          palette={palette} particles={particles} levels={levels} selectedPosition={selectedPosition} selectedName={effortName}
+                          mappedEffort={effective !== undefined && offered.includes(effective) ? effective : undefined}
+                          invalidEffort={invalidEffort} busy={busy || awaitingProjection} error={activeRequest?.error ?? state.error}
+                          onSelect={chooseEffort} onTopChange={setDraggingTop} t={t} />
+                      ) : !guidance?.needsGuide ? (
+                        <div className="re-model-status">{t('effort.unavailable')}</div>
+                      ) : null}
+                      {teamOption?.(locked || busy || awaitingProjection, () => {
+                        close()
+                        triggerRef.current?.focus()
+                      })}
+                      {guidanceFailed ? <div className="re-model-status" role="status">{t('guidance.unavailable')}</div> : null}
+                    </div>}
+                    {guidance?.needsGuide && panelOpen && (
+                      <GuidePages t={t} back={() => setPanelOpen(false)}>
+                        <div className="re-adapt">
+                          <div className="re-adapt-copy">
+                            <div className="re-adapt-desc">
+                              {guidance.matched
+                                ? t('guidance.matched', {
+                                    expected: levelsText(guidance.expected, t),
+                                    current: levelsText(guidance.current, t),
+                                    note: localizedNote,
+                                  })
+                                : t('guidance.unmatched', {
+                                    current: levelsText(guidance.current, t),
+                                    note: localizedNote,
+                                  })}
+                            </div>
+                          </div>
+                          {guidance.matched ? (
+                            <div className="re-adapt-panel-line">
+                              <span className="re-adapt-arrow">{levelsText(guidance.current, t)}</span>
+                              <span aria-hidden="true">→</span>
+                              <span className="re-adapt-arrow">{levelsText(guidance.expected, t)}</span>
+                            </div>
+                          ) : null}
+                          <div className="re-adapt-howto">{t('guidance.howto')}</div>
+                          <div className="re-adapt-switch-intro">{t('guidance.switch.intro')}</div>
+                          <ul className="re-adapt-switches">
+                            <li>{t('guidance.switch.thinkingFormat')}</li>
+                            <li>{t('guidance.switch.reasoningEffort')}</li>
+                            <li>{t('guidance.switch.developerRole')}</li>
+                            <li>{t('guidance.switch.replay')}</li>
+                          </ul>
+                          {localizedWarning === null ? null : (
+                            <div className="re-adapt-warning">{localizedWarning}</div>
+                          )}
+                          <div className="re-adapt-label">{t('guidance.paste')}</div>
+                          <pre className="re-adapt-yaml">{localizedSnippet}</pre>
+                          <div className="re-adapt-steps">
+                            <span>
+                              {t('guidance.step1.open')}<code>{configDocumentName(guidance.settingsPath)}</code>
+                              {guidance.settingsPath === null ? '' : t('guidance.step1.path', { path: guidance.settingsPath })}
+                              {t('guidance.step1.find')}<code>{guidance.entryPath}</code>
+                              {t('guidance.step1.list')}<code>{guidance.entryLine}</code>{t('guidance.step1.end')}
+                            </span>
+                            {guidance.mode === 'replace' ? (
+                              <span>
+                                {t('guidance.step2.replacePrefix')}<code>{guidance.entryLine}</code>
+                                {t('guidance.step2.replaceSuffix')}
+                              </span>
+                            ) : (
+                              <span>
+                                {t('guidance.step2.insertPrefix')}<code>id</code>
+                                {t('guidance.step2.insertSuffix')}
+                              </span>
+                            )}
+                            <span>{t('guidance.step3')}</span>
+                          </div>
+                        </div>
+                      </GuidePages>
+                    )}
+                    {guidance?.needsGuide ? (panelOpen ? (
+                      <div className="re-adapt-actions">
+                        <CopyButton className="re-adapt-apply" variant="primary" label={t('guidance.copy')}
+                          disabled={busy || guidanceBusy} text={() => localizedSnippet} t={t} />
+                        <CopyButton className="re-adapt-agent" variant="outline" label={t('agent.copy')}
+                          disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
+                      </div>
+                    ) : (
+                      <div className="re-adapt-open-row">
+                        <GuidanceButton variant="primary" className="re-adapt-open" onClick={() => setPanelOpen(true)}>
+                          {guidanceBusy ? t('guidance.checking') : t('guidance.open')}
+                        </GuidanceButton>
+                        <CopyButton className="re-adapt-agent" variant="outline" label={t('agent.copy')}
+                          disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
+                      </div>
+                    )) : null}
+                    {!panelOpen && <button
+                      type="button"
+                      className="re-model-row"
+                      disabled={busy}
+                      onClick={() => setModelsOpen(true)}
+                    >
+                      <span className="re-model-row-name">{modelLabel}</span>
+                      <span className="re-model-row-effort">{effortName}</span>
+                      <Chevron />
+                    </button>}
+                    {invalidEffortNotice}
+                    {state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
                   </div>
-                ) : (
-                  <div className="re-adapt-open-row">
-                    <GuidanceButton variant="primary" className="re-adapt-open" onClick={() => setPanelOpen(true)}>
-                      {guidanceBusy ? t('guidance.checking') : t('guidance.open')}
-                    </GuidanceButton>
-                    <CopyButton className="re-adapt-agent" variant="outline" label={t('agent.copy')}
-                      disabled={busy || guidanceBusy} text={() => agentBrief(guidance, localizedSnippet, agentTutorial(), localizedWarning, t)} t={t} />
-                  </div>
-                )) : null}
-                {!panelOpen && <button
-                  type="button"
-                  className="re-model-row"
-                  disabled={busy}
-                  onClick={() => setModelsOpen(true)}
-                >
-                  <span className="re-model-row-name">{modelLabel}</span>
-                  <span className="re-model-row-effort">{effortName}</span>
-                  <Chevron />
-                </button>}
-                {invalidEffortNotice}
-                {state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
-              </div>
-            </ContextBudgetMenu>
-          )}
+                </ContextBudgetMenu>
+              )}
+            </div>
+          </BorderBeam>
         </div>
       ) : null}
     </div>
@@ -1178,7 +1250,19 @@ function ReasoningEffortSetting({ t }: PropsLocale<typeof NS>) {
   )
 }
 
-/** Particle colours are configured in General Settings. */
+function SliderStyleSetting({ t }: PropsLocale<typeof NS>) {
+  const enabled = useSyncExternalStore(enabledStore.subscribe, enabledStore.getSnapshot)
+  const selected = useSyncExternalStore(styleStore.subscribe, styleStore.getSnapshot)
+  const label = t('settings.style.title')
+  return <div className="re-setting-row re-slider-style">
+    <span className="re-setting-title">{label}</span>
+    <Choices t={t} label={label} segmented busy={!enabled} items={[
+      { id: 'beam', label: t('settings.style.beam'), selected: selected === 'beam', onChoose: () => styleStore.set('beam') },
+      { id: 'particles', label: t('settings.style.particles'), selected: selected === 'particles', onChoose: () => styleStore.set('particles') },
+    ]} />
+  </div>
+}
+
 function PaletteSetting({ t }: PropsLocale<typeof NS>) {
   const enabled = useSyncExternalStore(enabledStore.subscribe, enabledStore.getSnapshot)
   const selected = useSyncExternalStore(paletteStore.subscribe, paletteStore.getSnapshot)
@@ -1312,7 +1396,7 @@ export function apply(ctx: ClientContext) {
   ctx.effect(() => {
     const style = document.createElement('style')
     style.dataset.plugin = '@missher/dsh-reasoning-effort'
-    style.textContent = CSS + PIXEL_CSS
+    style.textContent = CSS + SLIDER_CSS
     document.head.appendChild(style)
     return () => style.remove()
   }, 'reasoning-effort: styles')
@@ -1321,9 +1405,10 @@ export function apply(ctx: ClientContext) {
     const syncStorage = (event: StorageEvent) => {
       if (event.key === ENABLED_STORAGE_KEY) {
         enabledStore.set(event.newValue !== 'false', false)
-
       } else if (event.key === PALETTE_STORAGE_KEY) {
-        paletteStore.set(event.newValue ?? DEFAULT_PALETTE_ID, false)
+        paletteStore.set(event.newValue, false)
+      } else if (event.key === STYLE_STORAGE_KEY) {
+        styleStore.set(event.newValue, false)
       }
     }
     window.addEventListener('storage', syncStorage)
@@ -1335,7 +1420,11 @@ export function apply(ctx: ClientContext) {
   ctx.slots.inject(SETTINGS_SLOT, () =>
     ctx.slots.register(
       { name: SETTINGS_SLOT, id: 'reasoning-effort-enabled', order: 15, locale: NS },
-      (props: PropsLocale<typeof NS>) => <div className="re-settings"><div className="re-group"><ReasoningEffortSetting {...props} /><PaletteSetting {...props} /></div></div>,
+      (props: PropsLocale<typeof NS>) => <div className="re-settings"><div className="re-group">
+        <ReasoningEffortSetting {...props} />
+        <SliderStyleSetting {...props} />
+        <PaletteSetting {...props} />
+      </div></div>,
     ),
   )
 

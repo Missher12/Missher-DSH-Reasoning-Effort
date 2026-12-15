@@ -1,3 +1,13 @@
+// BorderBeam clears data-fading on animationend. Finish an interrupted fade
+// immediately, and keep a static edge when the library disables animations.
+export const BEAM_CSS = `
+[data-beam="{id}"][data-fading][data-re-lit] { animation-duration: 1ms; }
+@media (prefers-reduced-motion: reduce) {
+  [data-beam="{id}"][data-active] { --beam-opacity-{id}: 1; }
+  [data-beam="{id}"][data-fading] { animation: beam-fade-out-{id} 1ms step-start forwards !important; }
+}
+`
+
 /** Scoped to the settings slot and composer control owned by this plugin. */
 export const CSS = `
 :is(.re-settings, .re-model-reasoning, .re-model-root) {
@@ -127,10 +137,11 @@ export const CSS = `
   white-space: nowrap;
 }
 .re-palette-trigger[aria-expanded=true], .re-palette-picker[hidden] { display: none; }
+.re-bars, .re-depth-track { --re-tint-low: .28; --re-tint-mid: .62; }
 .re-bars { display: inline-flex; gap: 2px; }
 .re-bars i { background: var(--re-colour); width: 3px; height: var(--sp-12); border-radius: 2px; }
-.re-bars i:first-child { opacity: .28; }
-.re-bars i:nth-child(2) { opacity: .62; }
+.re-bars i:first-child { opacity: var(--re-tint-low); }
+.re-bars i:nth-child(2) { opacity: var(--re-tint-mid); }
 .re-segment, .re-palette-picker {
   display: inline-flex;
   align-items: center;
@@ -189,14 +200,18 @@ export const CSS = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.re-model-effort, .re-model-row-effort { flex-shrink: 0; max-width: 42%; color: var(--re-muted); }
-.re-model-menu {
+.re-model-effort, .re-model-row-effort { flex-shrink: 0; max-width: 42%; color: var(--re-accent); }
+.re-model-menu-shell {
   position: absolute;
   right: 0;
   bottom: calc(100% + var(--sp-8));
   z-index: 1200;
   width: min(216px, var(--re-menu-width, calc(100vw - var(--sp-24))));
   translate: var(--re-menu-x, 0px) var(--re-menu-y, 0px);
+}
+.re-model-menu {
+  position: relative;
+  width: 100%;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: var(--r-seg);
   padding: var(--sp-4);

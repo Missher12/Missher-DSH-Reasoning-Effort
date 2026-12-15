@@ -113,6 +113,9 @@ export declare const zh: {
     'settings.effort.title': string;
     'settings.effort.description': string;
     'settings.effort.aria': string;
+    'settings.style.title': string;
+    'settings.style.beam': string;
+    'settings.style.particles': string;
     'settings.palette.title': string;
     'settings.palette.description': string;
     'settings.palette.aria': string;
@@ -233,6 +236,9 @@ export declare const en: {
     'settings.effort.title': string;
     'settings.effort.description': string;
     'settings.effort.aria': string;
+    'settings.style.title': string;
+    'settings.style.beam': string;
+    'settings.style.particles': string;
     'settings.palette.title': string;
     'settings.palette.description': string;
     'settings.palette.aria': string;
