@@ -4,12 +4,12 @@
 
 <p><img src="../docs/images/cover-v2.png" alt="Reasoning Effort · 思考强度（品牌插画）" width="100%"></p>
 
-<p><strong>支持 DSH 0.3.0-rc.2</strong> · <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.16/missher-dsh-reasoning-effort-1.0.16.tgz">下载插件 1.0.16</a></p>
+<p><strong>已支持最新版 DSH 0.3.0-rc.3</strong> · <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.17/missher-dsh-reasoning-effort-1.0.17.tgz">下载插件 1.0.17</a></p>
 
-<p>根据模型实际支持的档位调整思考深度，在对话框中切换模型和上下文预算。</p>
+<p>根据模型实际支持的档位调整思考深度，在对话框中切换模型。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.16"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.16-4D6BFE?style=flat-square" alt="版本: 1.0.16"></a>
+  <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.17"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.17-4D6BFE?style=flat-square" alt="版本: 1.0.17"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/blob/main/LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-6B7280?style=flat-square" alt="许可: MIT"></a>
 </p>
@@ -21,7 +21,11 @@
 ---
 
 <!-- current-source -->
-**插件 1.0.16** 已在 Intel Mac 上用官方 [DSH 0.3.0-rc.2 预发布版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 的隔离 Web 宿主验证。另用临时浏览器连接桌面宿主，验证了两种风格的档位配色。隔离测试使用本地模拟模型，未验证 Windows 桌面、Apple Silicon 或付费模型。
+**已支持最新版 DSH 0.3.0-rc.3**，同时支持 0.3.0-rc.2。插件 1.0.17 为正式版，两个宿主版本均为预发布版。
+
+本版移除了模型菜单里的手动上下文预算入口，保留已保存的选择。自动压缩继续由宿主与「上下文管理」负责。
+
+在 Intel Mac 上用 1.0.17 安装包分别在 DSH 0.3.0-rc.3 和 rc.2 的隔离 Web 宿主验证了选模、调档、档位指引和团队开关。两种滑块及档位配色均测试了浅色和深色主题，窗口宽度为 800 和 560 像素。模型与回复来自本地模拟服务，复制失败和重试使用模拟剪贴板。未触发长会话自动压缩，未测试付费模型、Windows 桌面或 Apple Silicon。
 <!-- /current-source -->
 
 ## 功能一览
@@ -30,13 +34,12 @@
 | --- | --- |
 | **思考滑块** | 把模型已声明的思考档位映射到直观的深度滑块。 |
 | **模型选择** | 在对话入口切换模型，长列表支持翻页和搜索。 |
-| **上下文预算** | 启用兼容的「上下文管理」后，点三横旁的数字调整当前模型的预算。 |
 | **自定义模型指引** | 在模型入口翻页查看指引，复制配置字段或复制给 Agent。 |
 | **原生主题** | 在「通用设置」选「圆点流光」或「方块粒子」。点「滑块颜色」旁的「配色」，模型按钮与滑块上方的档位文字同步变色。 |
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.16) 下载对应版本的 `.tgz` 安装包。
+1. 从 [Releases](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.17) 下载对应版本的 `.tgz` 安装包。
 2. 在 DSH **插件 → 添加插件** 中选择下载的文件，安装并启用；按宿主提示重新加载或正常重启。
 3. 打开对话的模型入口；模型声明至少两个可用档位时，可调整思考滑块。
 
@@ -84,7 +87,7 @@
 <sub>来自项目已有文档；截图版本与验证范围见<a href="../README.md">原始说明</a>，点击可放大。</sub>
 <!-- /existing-screenshots -->
 
-当前版本可在「通用设置」调整滑块外观。DSH 0.3.0-rc.2 未提供模型卡片的行内扩展入口，插件也不会新增独立的「每模型推理档位」设置页。
+可在「通用设置」调整滑块外观。插件不会新增独立的「每模型推理档位」设置页。
 <!-- /visual-guide -->
 
 ## 使用前了解

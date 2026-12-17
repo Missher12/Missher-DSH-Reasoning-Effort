@@ -283,28 +283,12 @@ export const CSS = `
   white-space: normal;
 }
 .re-team-short { display: none; }
-.re-model-menu .re-budget-trigger {
-  display: flex;
-  float: right;
-  height: var(--sz-24);
-  position: relative;
-  z-index: 1;
-  padding: 0 var(--sp-4);
-  margin: var(--sp-4) var(--sp-4) 0 0;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.re-budget-current { white-space: nowrap; color: var(--re-muted); }
-.re-budget-trigger ~ .re-model-content .re-depth-header { flex-wrap: wrap; min-height: var(--sz-24); }
-.re-budget-trigger ~ .re-model-content .re-depth-header .re-depth-label { display: none; }
-.re-budget-trigger ~ .re-model-content .re-model-body > .re-model-status:first-child { display: flow-root; }
 
-.re-model-menu[data-guidance-card]:not(:has(.re-budget-pane, .re-model-error)) {
+.re-model-menu[data-guidance-card]:not(:has(.re-model-error)) {
   height: 128px;
   display: flex;
   flex-direction: column;
 }
-.re-model-menu[data-guidance-card] > .re-budget-trigger { position: absolute; top: 0; right: var(--sp-4); }
 .re-adapt-heading { padding-inline: var(--sp-8); line-height: var(--sz-24); font-weight: 600; }
 .re-model-menu[data-guidance-card] .re-model-content { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 .re-model-menu[data-guidance-card] .re-model-body {
@@ -319,7 +303,7 @@ export const CSS = `
 .re-model-menu[data-guidance-card] .re-depth ~ .re-team-row { width: auto; flex: none; gap: var(--sp-4); }
 .re-model-menu[data-guidance-card] .re-depth ~ .re-team-row .re-team-full { display: none; }
 .re-model-menu[data-guidance-card] .re-depth ~ .re-team-row .re-team-short { display: inline; }
-.re-model-menu[data-guidance-expanded]:not(:has(.re-budget-pane, .re-model-error)) { height: 280px; }
+.re-model-menu[data-guidance-expanded]:not(:has(.re-model-error)) { height: 280px; }
 .re-adapt-open-row, .re-adapt-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -10,7 +10,7 @@
  *
  * @module dsh-reasoning-effort/client
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ButtonHTMLAttributes, ComponentType, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { BorderBeam } from 'border-beam'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -39,7 +39,6 @@ import { registerModelSettings } from './model-settings.js'
 import { displayLevelName, effortStops, levelsText, type EffortStop } from './levels.js'
 import { positionModelMenu } from './menu-position.js'
 import { requireAcceptedSelection, unsupportedEffort } from './selection.js'
-import { ContextBudgetMenu, type ContextBudgetRpc } from './context-budget.js'
 import {
   clientCapabilities,
   LOG_PREFIX,
@@ -251,7 +250,6 @@ interface ModelSeatInjectedProps {
   /** Rules document for the active locale, read at copy time. */
   readonly agentTutorial: () => string
   readonly setTeamEnabled?: (enabled: boolean) => Promise<void>
-  readonly contextBudgetRpc?: ContextBudgetRpc
 }
 
 type ModelSeatProps = ModelSeatInjectedProps & PropsLocale<typeof NS>
@@ -757,7 +755,6 @@ function AdvancedModelSelect({
   adapt,
   agentTutorial,
   teamOption,
-  contextBudgetRpc,
   t,
 }: ModelSeatProps & { teamOption?: TeamOption }) {
   const state = useSyncExternalStore(
@@ -1077,9 +1074,7 @@ function AdvancedModelSelect({
                   {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
                 </div>
               ) : (
-                <ContextBudgetMenu key={preferenceKey} rpc={contextBudgetRpc} hideTrigger={panelOpen}
-                  route={provider && modelId ? { sessionId, provider, model: modelId } : undefined}
-                  locked={locked || busy || awaitingProjection} t={t}>
+                <Fragment key={preferenceKey}>
                   {guidance?.needsGuide && !panelOpen ? (
                     <div className="re-adapt-heading">
                       <div className="re-adapt-title" title={guidance.reason === 'missing' ? t('effort.unavailable') : t('guidance.mismatch')}>
@@ -1193,7 +1188,7 @@ function AdvancedModelSelect({
                     {invalidEffortNotice}
                     {state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
                   </div>
-                </ContextBudgetMenu>
+                </Fragment>
               )}
             </div>
           </BorderBeam>
@@ -1452,7 +1447,6 @@ export function apply(ctx: ClientContext) {
               load: () => controller.load().then(() => undefined, () => undefined),
               select: (selection: ModelSelection) => controller.select(selection).then(result => { requireAcceptedSelection(result); return true }).catch(() => false),
               adapt,
-              contextBudgetRpc: rpc,
               setTeamEnabled: typeof rpc?.call === 'function' ? async (enabled: boolean) => {
                 const result = await rpc.call('/api', 'agentTeams/setEnabled', { args: { agentId: sessionId, enabled } }) as ReRpcResult<unknown>
                 if (result?.ok !== true) throw new Error(result?.error?.message ?? 'Invalid Host response')

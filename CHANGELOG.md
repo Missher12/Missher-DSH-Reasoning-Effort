@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.17 — 2026-12-17
+
+- Support DSH 0.3.0-rc.3 and retain support for rc.2. Tested the release package in isolated Web hosts on Intel macOS with local simulated models.
+- Remove the manual context budget control and its RPC calls from the model menu. Existing saved choices remain intact. The host and Context Manager continue to handle automatic compaction.
+- Keep both slider styles and matching effort label colours in the composer and model menu.
+
 ## 1.0.16 — 2026-12-15
 
 - Choose Dot glow or Pixel block in General Settings. At maximum depth, the model panel glows or the track shows particles. Both styles respect reduced motion.

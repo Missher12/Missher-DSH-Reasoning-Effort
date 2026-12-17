@@ -1,6 +1,6 @@
 {
   "name": "@missher/dsh-reasoning-effort",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "DeepSeek Harness model selector with model-declared reasoning levels, Dot glow and Pixel block slider styles, and matching effort label colours.",
   "keywords": [
     "deepseek",
