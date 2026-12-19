@@ -1,10 +1,10 @@
 # Missher DSH Reasoning Effort
 
-**Plugin 1.0.17 supports the latest DSH 0.3.0-rc.3 and retains support for 0.3.0-rc.2.** The plugin is stable. Both DSH builds are prereleases.
+**Plugin 1.0.18 supports DSH 0.3.0-rc.4.** The plugin is stable. The host is a prerelease.
 
 ![Reasoning Effort · 思考强度（品牌插画）](docs/images/cover-v2.png)
 
-Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.0.17 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.17/missher-dsh-reasoning-effort-1.0.17.tgz).
+Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.0.18 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz).
 
 [中文](README.md) · [Desktop downloads](https://github.com/Missher12/Missher-DeepseekHarness-Desktop) · [Source](https://github.com/Missher12/Missher-DSH-Reasoning-Effort) · [Issues](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/issues)
 
@@ -19,7 +19,9 @@ Model selection, a thinking-depth slider mapped to declared model capabilities, 
 
 ## Host requirements and verification scope
 
-We tested the 1.0.17 package in isolated DSH 0.3.0-rc.3 and rc.2 Web hosts on an Intel Mac. Checks covered model selection, effort changes, guidance and Agent Teams. We tested both slider styles and label colours at 800 and 560 pixels in light and dark themes.
+We tested the 1.0.18 package in an isolated DSH 0.3.0-rc.4 Web host on an Intel Mac. Checks covered model selection, effort changes, saved slider positions, guidance and Agent Teams.
+
+Each effort diagnosis reads the full settings description once and gets fresh data on the next request. Across 32 warm request pairs per scenario, median local diagnostic latency dropped from 127 to 71 ms with four simulated models and from 134 to 70 ms with 48 models compared with 1.0.17. First-request timings varied. These figures cover the local diagnostic request only.
 
 The tests used local simulated models and replies and a simulated clipboard for failure and retry checks. We did not trigger long-session compaction or test paid models, Windows desktop or Apple Silicon.
 
@@ -35,18 +37,18 @@ These slider and palette screenshots show plugin 0.7.6 in an isolated official D
 
 ## Install a fixed version
 
-The Desktop and CLI URLs below both install `1.0.17`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.17).
+The Desktop and CLI URLs below both install `1.0.18`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.18).
 
 **Desktop:** paste this fixed URL into Plugins → Add plugin. Check the version, enabled state and loading errors, then reload or restart as requested by the Host. Desktop owns its profile; a standalone CLI `web` profile does not update Desktop.
 
 ```text
-https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.17/missher-dsh-reasoning-effort-1.0.17.tgz
+https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz
 ```
 
 **Standalone Web/CLI profiles:** with DSH CLI installed:
 
 ```sh
-dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.17/missher-dsh-reasoning-effort-1.0.17.tgz
+dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz
 dsh --profile web --dump-config
 ```
 

@@ -4,12 +4,12 @@
 
 <p><img src="../docs/images/cover-v2.png" alt="Reasoning Effort · 思考强度（品牌插画）" width="100%"></p>
 
-<p><strong>已支持最新版 DSH 0.3.0-rc.3</strong> · <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.17/missher-dsh-reasoning-effort-1.0.17.tgz">下载插件 1.0.17</a></p>
+<p><strong>已支持 DSH 0.3.0-rc.4</strong> · <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz">下载插件 1.0.18</a></p>
 
 <p>根据模型实际支持的档位调整思考深度，在对话框中切换模型。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.17"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.17-4D6BFE?style=flat-square" alt="版本: 1.0.17"></a>
+  <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.18"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.18-4D6BFE?style=flat-square" alt="版本: 1.0.18"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
   <a href="https://github.com/Missher12/Missher-DSH-Reasoning-Effort/blob/main/LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-6B7280?style=flat-square" alt="许可: MIT"></a>
 </p>
@@ -21,11 +21,11 @@
 ---
 
 <!-- current-source -->
-**已支持最新版 DSH 0.3.0-rc.3**，同时支持 0.3.0-rc.2。插件 1.0.17 为正式版，两个宿主版本均为预发布版。
+**已支持 DSH 0.3.0-rc.4**。插件 1.0.18 为正式版，宿主 rc.4 为预发布版。
 
-本版移除了模型菜单里的手动上下文预算入口，保留已保存的选择。自动压缩继续由宿主与「上下文管理」负责。
+切换模型时，档位诊断在一次请求内只读取一次完整设置。下次诊断会重新读取。与 1.0.17 配对测试时，4 个和 48 个模拟模型下的预热诊断请求中位耗时分别从 127 降至 71 毫秒、从 134 降至 70 毫秒。每组统计 32 对请求。数据仅覆盖本地诊断，首次请求耗时有波动。
 
-在 Intel Mac 上用 1.0.17 安装包分别在 DSH 0.3.0-rc.3 和 rc.2 的隔离 Web 宿主验证了选模、调档、档位指引和团队开关。两种滑块及档位配色均测试了浅色和深色主题，窗口宽度为 800 和 560 像素。模型与回复来自本地模拟服务，复制失败和重试使用模拟剪贴板。未触发长会话自动压缩，未测试付费模型、Windows 桌面或 Apple Silicon。
+在 Intel Mac 的隔离 DSH 0.3.0-rc.4 Web 宿主中，用 1.0.18 安装包验证了选模、调档、档位记忆、指引和团队开关。模型与回复来自本地模拟服务，复制失败和重试使用模拟剪贴板。未验证付费模型、Windows 或 Apple Silicon。
 <!-- /current-source -->
 
 ## 功能一览
@@ -39,7 +39,7 @@
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.17) 下载对应版本的 `.tgz` 安装包。
+1. 从 [Releases](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.18) 下载对应版本的 `.tgz` 安装包。
 2. 在 DSH **插件 → 添加插件** 中选择下载的文件，安装并启用；按宿主提示重新加载或正常重启。
 3. 打开对话的模型入口；模型声明至少两个可用档位时，可调整思考滑块。
 

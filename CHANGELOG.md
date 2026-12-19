@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.18 — 2026-12-19
+
+- Reuse the settings description within a single effort diagnosis. A new request still reads fresh settings. The client, slider styles and saved preferences are unchanged.
+- Verify the package in an isolated DSH 0.3.0-rc.4 Web host on Intel macOS. With four and 48 simulated models, median warm diagnostic latency fell by 44.5% and 47.9% respectively across 32 pairs per scenario. First-request timings varied.
+
 ## 1.0.17 — 2026-12-17
 
 - Support DSH 0.3.0-rc.3 and retain support for rc.2. Tested the release package in isolated Web hosts on Intel macOS with local simulated models.

@@ -6,8 +6,17 @@ async function check() {
   const calls: string[] = []
   let handler: Function | undefined
   let legacy: Function | undefined
+  let descriptions = 0
+  let routeURL = 'https://dashscope.aliyuncs.com'
   const settings = {
-    describe: () => [{ ns: 'llm-pi-ai', user: { providers: { local: { models: [{ id: 'missing' }] } } } }],
+    describe: () => {
+      descriptions++
+      return [{
+        ns: 'llm-pi-ai',
+        user: { providers: { local: { models: [{ id: 'missing' }] } } },
+        value: { providers: { local: { baseURL: routeURL } } },
+      }]
+    },
     prepareDocument: async () => 'test.yml',
     register: () => ({ get: () => ({ entries: [] }) }),
   }
@@ -44,12 +53,18 @@ async function check() {
   assert.equal(result.ok,true)
   assert.equal(result.value.needsGuide,true)
   assert.equal(result.value.reason,'missing')
+  assert.equal(result.value.warning, 'developerRole')
+  assert.equal(descriptions, 1)
+  routeURL = 'https://example.invalid'
+  const refreshed = await handler('diagnose',payload,signal,owner)
+  assert.equal(refreshed.value.warning, null)
+  assert.equal(descriptions, 2)
   mount({ rpc, requestRejection: () => 401 })
   assert(legacy)
   let status = 0
   await legacy({}, { writeHead: (code: number) => { status = code }, end() {} })
   assert.equal(status,401)
-  assert.deepEqual(calls,['rpc','resolve','legacy'])
+  assert.deepEqual(calls,['rpc','resolve','resolve','legacy'])
   assert.ok(channelGaps({connection:{},webServer:{register(){}}}).length)
   console.log('✓ authenticated guidance RPC and legacy route')
 }

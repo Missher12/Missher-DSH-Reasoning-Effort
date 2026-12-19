@@ -352,11 +352,8 @@ export function apply(ctx: Context, config?: StoreShape): void {
   }
 
   /** Whether the model appears in the user's own llm-pi-ai models list. */
-  function userDeclaredModel(provider: string, model: string): { declared: boolean; entryLine: string; entry: JsonObject | undefined } {
-    const descriptor = settingsService.describe().find((row) => row.ns === LLM_NS)
-    const providers = isRecord(descriptor?.user) && isRecord((descriptor?.user as JsonObject).providers)
-      ? (descriptor?.user as JsonObject).providers as JsonObject
-      : {}
+  function userDeclaredModel(provider: string, model: string, user: unknown): { declared: boolean; entryLine: string; entry: JsonObject | undefined } {
+    const providers = isRecord(user) && isRecord(user.providers) ? user.providers : {}
     const route = isRecord(providers[provider]) ? providers[provider] as JsonObject : undefined
     const models = route !== undefined && Array.isArray(route.models) ? (route.models as JsonObject[]) : undefined
     const entry = models?.find((candidate) => isRecord(candidate) && candidate.id === model)
@@ -378,10 +375,9 @@ export function apply(ctx: Context, config?: StoreShape): void {
    * hosts below are the ones observed to answer that way; the code stays
    * endpoint-shaped so widening it is a new base URL, not new copy.
    */
-  function endpointWarning(provider: string): Guidance['warning'] {
+  function endpointWarning(provider: string, descriptor: { value?: unknown } | undefined): Guidance['warning'] {
     try {
-      const section = settingsService.get?.(LLM_NS)
-        ?? settingsService.describe().find((row) => row.ns === LLM_NS)?.value
+      const section = settingsService.get?.(LLM_NS) ?? descriptor?.value
       const route = isRecord(section) && isRecord((section as JsonObject).providers)
         ? (section as JsonObject).providers[provider] as JsonObject | undefined
         : undefined
@@ -400,7 +396,9 @@ export function apply(ctx: Context, config?: StoreShape): void {
     const entry = matchEntry(knowledgeOf(storeShape), provider, model)
     const current = await currentLevels(provider, model)
     const expected = entry === undefined ? [] : displayLevels(entry)
-    const { declared, entryLine, entry: userEntry } = userDeclaredModel(provider, model)
+    // describe() builds all settings. Share this request's row without caching across model changes.
+    const descriptor = settingsService.describe().find((row) => row.ns === LLM_NS)
+    const { declared, entryLine, entry: userEntry } = userDeclaredModel(provider, model, descriptor?.user)
     const path = await settingsPath()
 
     let reason: Guidance['reason'] = 'none'
@@ -429,7 +427,7 @@ export function apply(ctx: Context, config?: StoreShape): void {
     const noteKey = builtIn ? entry.noteKey ?? null : null
     const note = entry !== undefined && !builtIn ? entry.note ?? null : null
 
-    const warning = endpointWarning(provider)
+    const warning = endpointWarning(provider, descriptor)
 
     return {
       provider,
