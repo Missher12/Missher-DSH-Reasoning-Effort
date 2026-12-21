@@ -149,7 +149,7 @@ export function positionModelMenu(root: HTMLElement, menu: HTMLElement): () => v
     const bottom = anchor.top - 8
     const above = bottom - top
     menu.style.setProperty('--re-menu-width', `${usableWidth}px`)
-    // The view now pages long lists. Clamp its natural size, including the pager.
+    menu.style.setProperty('--re-menu-height', `${usableHeight}px`)
     const below = Math.max(0, top + usableHeight - anchor.bottom - 8)
     const placeBelow = menu.offsetHeight > above && below > above
 

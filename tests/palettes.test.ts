@@ -35,7 +35,13 @@ for (const palette of themed) {
 check('滑块仅在允许动态时启用过渡', /@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition:/.test(SLIDER_CSS))
 check('色板仅在允许动态时启用动效', /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation:/.test(CSS))
 check('插件样式无 CSS 渐变、玻璃和阴影', !/gradient\(|backdrop-filter|box-shadow/i.test(CSS + SLIDER_CSS))
-check('插件内容区无自建滚动', !/overflow(?:-[xy])?\s*:\s*(auto|scroll)|::-webkit-scrollbar|scrollbar-width/i.test(CSS + SLIDER_CSS))
+const modelList = /^\.re-model-list \{[^}]*\}/m.exec(CSS)?.[0] ?? ''
+const modelBar = /^\.re-model-list::-webkit-scrollbar \{[^}]*\}/m.exec(CSS)?.[0] ?? ''
+check('仅选模列表允许纵向滚动', modelList.includes('overflow-y: auto') && modelList.includes('overflow-x: hidden')
+  && !/overflow(?:-[xy])?\s*:\s*(auto|scroll)|::-webkit-scrollbar|scrollbar-width/i.test(CSS.replace(modelList, '').replace(modelBar, '') + SLIDER_CSS))
+check('选模列表隐藏滚动条，并阻止滚动传到聊天记录', modelList.includes('scrollbar-width: none')
+  && modelList.includes('-ms-overflow-style: none') && modelList.includes('overscroll-behavior-y: contain')
+  && modelBar.includes('display: none') && modelBar.includes('width: 0') && modelBar.includes('height: 0'))
 check('未知 id 回落到默认（不会把滑块弄坏）', paletteOrDefault('nope').id === DEFAULT_PALETTE_ID)
 check('未知值使用默认蓝', paletteOrDefault('nope').accent === '#4d70ff')
 check('储存键保持兼容', PALETTES.map(p => p.id).join() === 'upstream,violet,ice,cyan,green,amber,rose')

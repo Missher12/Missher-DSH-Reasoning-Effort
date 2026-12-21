@@ -85,8 +85,10 @@
     const modelFrame = { width: modelMenu.offsetWidth, height: modelMenu.offsetHeight }
     check('Model list matches the depth panel width', modelFrame.width === depthFrame.width)
     check('Model list can grow taller than the depth panel', modelFrame.height > depthFrame.height)
-    check('Opening the list focuses the selected model', document.activeElement.matches('[role="menuitemradio"][aria-checked="true"]'))
+    check('Opening the list focuses the selected model', document.activeElement.matches('[role="radio"][aria-checked="true"]'))
     const list = document.querySelector('.re-model-list')
+    check('All models share one continuous list without paging buttons', list.querySelectorAll('.re-model-option').length === 21 && !modelMenu.querySelector('.re-pager'))
+    check('The scroll track is hidden', getComputedStyle(list).scrollbarWidth === 'none' && list.scrollHeight > list.clientHeight)
     const back = document.querySelector('.re-model-back')
     const headerFrame = back.getBoundingClientRect()
     check('A selected model deep in the list scrolls into view', list.scrollTop > 0)
@@ -109,7 +111,8 @@
     check('Scrolled models cannot paint over the return header', headerIsClear())
     list.scrollTop = list.scrollHeight
     check('Scrolling to the end keeps the header in place', headerIsClear() && back.getBoundingClientRect().top === headerFrame.top)
-    const last = list.querySelector('section:last-of-type button:last-of-type')
+    check('Browsing leaves the active model unchanged', selections.length === 0 && state.current.model === 'm')
+    const last = list.querySelector('.re-model-option:last-child')
     const lastFrame = last.getBoundingClientRect()
     check('The last model remains reachable', last.contains(document.elementFromPoint(lastFrame.x + lastFrame.width / 2, lastFrame.y + lastFrame.height / 2)))
     publish({ ...state, status: 'selecting' })
@@ -219,7 +222,7 @@
     const input = document.querySelector('.re-depth-input')
     const bounds = input.getBoundingClientRect()
     const pointer = type => input.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, pointerId: 1, clientX: bounds.left + bounds.width * 5.25 / 6,
+      bubbles: true, pointerId: 1, clientX: bounds.left + 12 + (bounds.width - 24) * 5.25 / 6,
     }))
     const actual = () => document.querySelector('.re-depth-mapping')?.textContent
     pointer('pointerdown')

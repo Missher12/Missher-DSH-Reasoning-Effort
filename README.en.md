@@ -1,10 +1,10 @@
 # Missher DSH Reasoning Effort
 
-**Plugin 1.0.18 supports DSH 0.3.0-rc.4.** The plugin is stable. The host is a prerelease.
+**Plugin 1.1.0 supports DSH 0.3.0-rc.4.** The plugin is stable. The host is a prerelease.
 
 ![Reasoning Effort · 思考强度（品牌插画）](docs/images/cover-v2.png)
 
-Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.0.18 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz).
+Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.1.0 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.0/missher-dsh-reasoning-effort-1.1.0.tgz).
 
 [中文](README.md) · [Desktop downloads](https://github.com/Missher12/Missher-DeepseekHarness-Desktop) · [Source](https://github.com/Missher12/Missher-DSH-Reasoning-Effort) · [Issues](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/issues)
 
@@ -14,7 +14,7 @@ Model selection, a thinking-depth slider mapped to declared model capabilities, 
 - Automatic compaction follows the existing host and Context Manager settings. The model menu no longer offers manual budgets. Saved choices are left intact.
 - In General Settings, choose Dot glow or Pixel block under Slider style. At maximum depth, Dot glow lights the edge of the model panel and Pixel block animates the track. Both effects stay still with reduced motion enabled.
 - Choose a preset or custom colour under Slider colour. The level beside the model name, the level at the bottom of the panel and the text above the slider (such as `Ultra → max`) immediately take on the selected colour. Switching styles preserves the colour, level and thumb position.
-- Page through lists of more than five models and search lists of more than twelve. If a custom model has missing or mismatched levels, open the guide to read the instructions one page at a time. Copy the fields or the agent brief and press Escape to return.
+- Scroll through the model list and search when there are more than twelve models. Click a model or press Enter to switch. If a custom model has missing or mismatched levels, open the guide to read the instructions one page at a time. Copy the fields or the agent brief and press Escape to return.
 - Hosts with a model-row extension can show the mode and maximum alongside the model draft. Model selection, the slider and the guide remain available in the composer even without this extension. The plugin adds no separate reasoning settings page.
 
 ## Host requirements and verification scope
@@ -37,18 +37,18 @@ These slider and palette screenshots show plugin 0.7.6 in an isolated official D
 
 ## Install a fixed version
 
-The Desktop and CLI URLs below both install `1.0.18`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.0.18).
+The Desktop and CLI URLs below both install `1.1.0`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.1.0).
 
 **Desktop:** paste this fixed URL into Plugins → Add plugin. Check the version, enabled state and loading errors, then reload or restart as requested by the Host. Desktop owns its profile; a standalone CLI `web` profile does not update Desktop.
 
 ```text
-https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz
+https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.0/missher-dsh-reasoning-effort-1.1.0.tgz
 ```
 
 **Standalone Web/CLI profiles:** with DSH CLI installed:
 
 ```sh
-dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.0.18/missher-dsh-reasoning-effort-1.0.18.tgz
+dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.0/missher-dsh-reasoning-effort-1.1.0.tgz
 dsh --profile web --dump-config
 ```
 

@@ -19,8 +19,8 @@ interface ChoiceItem {
     disabled?: boolean;
     onChoose: () => void;
 }
-/** Keep the active item visible without creating a scrolling surface inside the host. */
-export declare function Choices({ items, t, label, className, busy, search, empty, segmented }: {
+/** Only the composer model picker uses a continuous list. Settings retain their existing paging. */
+export declare function Choices({ items, t, label, className, busy, search, empty, segmented, continuous }: {
     items: ChoiceItem[];
     t: Translate;
     label: string;
@@ -29,6 +29,7 @@ export declare function Choices({ items, t, label, className, busy, search, empt
     search?: string;
     empty?: string;
     segmented?: boolean;
+    continuous?: boolean;
 }): import("react").JSX.Element;
 /** The browser breaks the text at line boundaries. All copy actions use the original source. */
 export declare function GuidePages({ t, children, back }: {

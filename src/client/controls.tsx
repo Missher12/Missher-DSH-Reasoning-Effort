@@ -36,10 +36,10 @@ interface ChoiceItem {
   onChoose: () => void
 }
 
-/** Keep the active item visible without creating a scrolling surface inside the host. */
-export function Choices({ items, t, label, className, busy, search, empty, segmented = false }: {
+/** Only the composer model picker uses a continuous list. Settings retain their existing paging. */
+export function Choices({ items, t, label, className, busy, search, empty, segmented = false, continuous = false }: {
   items: ChoiceItem[]; t: Translate; label: string; className?: string; busy?: boolean
-  search?: string; empty?: string; segmented?: boolean
+  search?: string; empty?: string; segmented?: boolean; continuous?: boolean
 }) {
   const [filter, setFilter] = useState('')
   const [start, setStart] = useState(() => Math.max(0, items.findIndex(item => item.selected)))
@@ -50,10 +50,10 @@ export function Choices({ items, t, label, className, busy, search, empty, segme
   const options = term ? items.filter(item => [item.label, item.detail, item.id]
     .some(value => value?.toLowerCase().includes(term))) : items
   const size = 5
-  const total = Math.ceil(options.length / size)
+  const total = continuous ? 1 : Math.ceil(options.length / size)
   const page = Math.max(0, Math.min(Math.floor(start / size), total - 1))
   const offset = page * size
-  const visible = options.slice(offset, offset + size)
+  const visible = continuous ? options : options.slice(offset, offset + size)
   const active = visible.find(item => item.selected && !item.disabled) ?? visible.find(item => !item.disabled)
   useLayoutEffect(() => {
     if (pendingFocus.current === null) return
@@ -61,6 +61,17 @@ export function Choices({ items, t, label, className, busy, search, empty, segme
     pendingFocus.current = null
   })
   const navigate = (event: KeyboardEvent, index: number) => {
+    if (continuous && (event.key === 'PageUp' || event.key === 'PageDown')) {
+      event.preventDefault()
+      event.stopPropagation()
+      const list = group.current
+      if (!list || busy) return
+      const rows = list.querySelectorAll<HTMLButtonElement>('[role=radio]')
+      const step = Math.max(1, Math.floor(list.clientHeight / rows[index].offsetHeight))
+      const next = Math.max(0, Math.min(options.length - 1, index + (event.key === 'PageUp' ? -step : step)))
+      rows[next]?.focus()
+      return
+    }
     if (!['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
     if (!segmented && event.key === 'ArrowLeft') return
     event.preventDefault()
@@ -69,6 +80,10 @@ export function Choices({ items, t, label, className, busy, search, empty, segme
     const step = ['ArrowUp', 'ArrowLeft', 'End'].includes(event.key) ? -1 : 1
     let next = event.key === 'Home' ? -1 : event.key === 'End' ? 0 : index
     do { next = (next + step + options.length) % options.length } while (options[next].disabled)
+    if (continuous) {
+      group.current?.querySelectorAll<HTMLButtonElement>('[role=radio]')[next]?.focus()
+      return
+    }
     if (Math.floor(next / size) === page) {
       group.current?.querySelectorAll<HTMLButtonElement>('[role=radio]')[next % size]?.focus()
     } else pendingFocus.current = next % size
@@ -77,7 +92,16 @@ export function Choices({ items, t, label, className, busy, search, empty, segme
   }
   return <>
     {searchable && <input className="re-search" aria-label={search} placeholder={search}
-      value={filter} onChange={e => { setFilter(e.target.value); setStart(0) }} />}
+      value={filter} onChange={e => {
+        setFilter(e.target.value)
+        setStart(0)
+        if (continuous && group.current) group.current.scrollTop = 0
+      }}
+      onKeyDown={e => {
+        if (!continuous || e.key !== 'ArrowDown' || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        group.current?.querySelector<HTMLButtonElement>('[role=radio]:enabled')?.focus()
+      }} />}
     <div ref={group} className={segmented ? 're-segment' : className} role="radiogroup" aria-label={label}>
       {visible.map((item, i) => (
         <button type="button" key={item.id} className={segmented ? 're-segment-item' : 're-model-option'}

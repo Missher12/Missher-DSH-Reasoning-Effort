@@ -1061,7 +1061,7 @@ function AdvancedModelSelect({
                     <Back t={t} onClick={() => setModelsOpen(false)} />
                     <span>{t('model.select')}</span>
                   </div>
-                  <Choices label={t('model.select')} t={t} busy={busy} className="re-model-list"
+                  <Choices continuous label={t('model.select')} t={t} busy={busy} className="re-model-list"
                     search={t('model.search')}
                     empty={state.status === 'loading' ? t('model.loading') : state.groups.some(g => g.models.length) ? t('model.empty') : t('model.none')}
                     items={state.groups.flatMap(group => group.models.map(model => ({

@@ -257,6 +257,24 @@ export const CSS = `
 .re-model-back { padding: 0; color: var(--re-muted); gap: 0; }
 .re-subhead { padding-inline-end: var(--sp-8); font-weight: 500; }
 .re-model-option { padding: var(--sp-4) var(--sp-8); border-radius: var(--r-inner); text-align: start; }
+/* The model browser is the sole scroll viewport. Its heading and search stay outside. */
+.re-model-pane {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(var(--re-menu-height, 100dvh) - 2 * var(--sp-4) - 2px);
+}
+.re-model-pane > :not(.re-model-list) { flex: none; }
+.re-model-list {
+  min-height: 0;
+  max-block-size: calc(5 * (var(--sz-40) + var(--sp-4)));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.re-model-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.re-model-root .re-model-list .re-model-option:focus-visible { outline-offset: -2px; }
 .re-model-list .re-model-option { height: auto; min-height: var(--sz-40); }
 .re-model-option-copy { display: block; min-width: 0; }
 .re-model-provider { color: var(--re-muted); }
