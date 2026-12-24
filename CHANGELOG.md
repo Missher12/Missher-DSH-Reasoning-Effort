@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 — 2026-12-24
+
+- Read the effective profile row for custom model guidance and refresh it on each request. Keep compatibility with hosts that supply a settings namespace.
+- Treat `off: null` as a selectable Off level. This prevents a false warning about mismatched effort levels.
+- Verified scrolling through 18 local test models, switching models, selecting Off and maximum effort, and restoring the selection after restart in an isolated DSH 0.3.0-rc.4 Electron session on Intel macOS.
+
 ## 1.0.18 — 2026-12-19
 
 - Reuse the settings description within a single effort diagnosis. A new request still reads fresh settings. The client, slider styles and saved preferences are unchanged.

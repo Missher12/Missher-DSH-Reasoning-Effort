@@ -37,7 +37,7 @@ export interface KnowledgeEntry {
     readonly note?: string;
     /** Stable built-in note key localized by the browser half. */
     readonly noteKey?: 'glm52' | 'kimiK3';
-    /** Declared levels: display level -> endpoint wire value (`null` pins unsupported). */
+    /** Declared levels: display level -> endpoint wire value (off: null omits the wire parameter). */
     readonly efforts: KnowledgeEfforts;
     /**
      * Wire compat hints for the generated snippet, written verbatim and only
@@ -58,5 +58,5 @@ export declare const BUILTIN_ENTRIES: readonly KnowledgeEntry[];
  * entries are searched before built-in entries, so user overrides win.
  */
 export declare function matchEntry(entries: readonly KnowledgeEntry[], provider: string, model: string): KnowledgeEntry | undefined;
-/** Display levels (non-null) an entry offers, in declaration order. */
+/** Only off may omit its wire value while remaining selectable. */
 export declare function displayLevels(entry: KnowledgeEntry): string[];

@@ -22,7 +22,6 @@ import { BUILTIN_ENTRIES, displayLevels, matchEntry, type KnowledgeEntry } from 
 import {
   channelMessage,
   hostCapabilities,
-  namespaceMessage,
   scopeReadable,
   unsupportedMessage,
   type HostConnectionLike,
@@ -46,6 +45,8 @@ export const inject = ['settings', 'llm']
 
 /** Plugin-owned settings namespace (user-extensible knowledge base only). */
 const STORE_NS = 'dsh-reasoning-effort'
+/** Cordis profile row ID in cordis.patch.yml, distinct from the legacy namespace. */
+const PROFILE_ROW = 'reasoning-effort'
 /** The DSH namespace holding per-provider model declarations. */
 const LLM_NS = 'llm-pi-ai'
 /** Loopback RPC channel shared with the browser half. */
@@ -238,15 +239,16 @@ function isUsableEntry(value: unknown): value is KnowledgeEntry {
   if (!isRecord(value)) return false
   if (typeof value.id !== 'string' || typeof value.provider !== 'string' || typeof value.model !== 'string') return false
   if (typeof value.note !== 'string' || !isRecord(value.efforts)) return false
-  for (const wire of Object.values(value.efforts)) {
-    if (wire !== null && typeof wire !== 'string') return false
+  for (const [level, wire] of Object.entries(value.efforts)) {
+    if (level === 'off' && wire === null) continue
+    if (typeof wire !== 'string' || !wire.trim()) return false
   }
   return true
 }
 
 /** The full ordered knowledge base: user entries first, built-ins after. */
 function knowledgeOf(store: StoreShape): KnowledgeEntry[] {
-  const user = (store.entries ?? []).filter(isUsableEntry)
+  const user = store.entries ?? []
   return [...user, ...BUILTIN_ENTRIES]
 }
 
@@ -314,24 +316,19 @@ export function apply(ctx: Context, config?: StoreShape): void {
   // Aliased after the guard so closures below keep the narrowed types.
   const settingsService = settings
   const llmService = llm
-  const usesProfileConfig = typeof settingsService.register !== 'function'
-  const namespaceNote = namespaceMessage(report)
-  if (namespaceNote !== null) console.info(`dsh-reasoning-effort: ${namespaceNote}`)
-
   const store = typeof settingsService.register === 'function'
     ? settingsService.register(STORE_NS, StoreSchema)
     : undefined
-
-  /* The namespace is read through the scope `register` returned, not through
-     `settings.get`: a host can offer one without the other, and the row's own
-     `config` is the documented source when either is absent. */
-  const readStore = (): StoreShape => {
-    const scoped = scopeReadable(store) ? store?.get?.() : undefined
-    const value = scoped ?? config
-    return isRecord(value) ? (value as unknown as StoreShape) : {}
-  }
-  if (store !== undefined && !scopeReadable(store)) {
-    console.info('dsh-reasoning-effort: settings.register returned a scope without get(); user knowledge-base entries are read from this row\'s own config instead')
+  const usesProfileConfig = !scopeReadable(store)
+  // Profile hosts expose the live, inherited configuration through describe().
+  // Share its snapshot with model diagnosis so the two rows agree. Keep the
+  // original config for hosts that omit the row from their settings form.
+  const readStore = (rows?: ReturnType<HostSettingsService['describe']>): StoreShape => {
+    const live = usesProfileConfig
+      ? (rows ?? settingsService.describe()).find(row => row.ns === PROFILE_ROW)?.value
+      : store?.get?.()
+    const value = isRecord(live) && Array.isArray(live.entries) ? live : config
+    return { entries: Array.isArray(value?.entries) ? value.entries.filter(isUsableEntry) : [] }
   }
 
   /** The active configuration document path, memoized. */
@@ -392,12 +389,13 @@ export function apply(ctx: Context, config?: StoreShape): void {
   }
 
   async function diagnose(provider: string, model: string): Promise<Guidance> {
-    const storeShape = readStore()
+    const rows = settingsService.describe()
+    const storeShape = readStore(rows)
     const entry = matchEntry(knowledgeOf(storeShape), provider, model)
     const current = await currentLevels(provider, model)
     const expected = entry === undefined ? [] : displayLevels(entry)
     // describe() builds all settings. Share this request's row without caching across model changes.
-    const descriptor = settingsService.describe().find((row) => row.ns === LLM_NS)
+    const descriptor = rows.find((row) => row.ns === LLM_NS)
     const { declared, entryLine, entry: userEntry } = userDeclaredModel(provider, model, descriptor?.user)
     const path = await settingsPath()
 

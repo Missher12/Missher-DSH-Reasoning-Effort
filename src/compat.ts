@@ -124,7 +124,7 @@ export function channelGaps(surface: HostSurface): string[] {
  * Missing optional members are *not* folded into one message: `connection` and
  * `webServer` are provided after this row in the boot order, so only the caller
  * that already holds both can tell a real gap from an early read. See
- * {@link namespaceMessage} and {@link channelMessage}.
+ * {@link channelMessage}. Profile hosts use the live settings row directly.
  */
 export function hostCapabilities(surface: HostSurface): HostCapabilityReport {
   const missing = [
@@ -143,13 +143,6 @@ export function hostCapabilities(surface: HostSurface): HostCapabilityReport {
 /** Whether the scope `settings.register` returned can actually be read back. */
 export function scopeReadable(scope: unknown): boolean {
   return typeof memberOf(scope, 'get') === 'function'
-}
-
-/** The namespace-store degradation, or `null` when the store is available. */
-export function namespaceMessage(report: HostCapabilityReport): string | null {
-  return report.namespaceStore
-    ? null
-    : 'settings.register is unavailable: user knowledge-base entries are read from this row\'s own config instead of a plugin-owned settings namespace'
 }
 
 /**

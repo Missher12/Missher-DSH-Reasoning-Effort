@@ -96,13 +96,11 @@ export declare function channelGaps(surface: HostSurface): string[];
  * Missing optional members are *not* folded into one message: `connection` and
  * `webServer` are provided after this row in the boot order, so only the caller
  * that already holds both can tell a real gap from an early read. See
- * {@link namespaceMessage} and {@link channelMessage}.
+ * {@link channelMessage}. Profile hosts use the live settings row directly.
  */
 export declare function hostCapabilities(surface: HostSurface): HostCapabilityReport;
 /** Whether the scope `settings.register` returned can actually be read back. */
 export declare function scopeReadable(scope: unknown): boolean;
-/** The namespace-store degradation, or `null` when the store is available. */
-export declare function namespaceMessage(report: HostCapabilityReport): string | null;
 /**
  * The channel degradation, or `null` when the pair is mountable.
  *
