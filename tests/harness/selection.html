@@ -115,7 +115,14 @@
     const last = list.querySelector('.re-model-option:last-child')
     const lastFrame = last.getBoundingClientRect()
     check('The last model remains reachable', last.contains(document.elementFromPoint(lastFrame.x + lastFrame.width / 2, lastFrame.y + lastFrame.height / 2)))
-    publish({ ...state, status: 'selecting' })
+    const refusal = 'A long selection failure. '.repeat(60)
+    publish({ ...state, status: 'error', error: refusal })
+    await wait()
+    const status = modelMenu.querySelector('.re-directory-error')
+    check('A long rejection preserves the model viewport and the full diagnostic',
+      list.clientHeight >= lastFrame.height && modelMenu.getBoundingClientRect().bottom <= innerHeight + 1
+      && status?.title === refusal && status.textContent === refusal && status.getAttribute('role') === 'status')
+    publish({ ...state, error: null, status: 'selecting' })
     await wait()
     check('The list keeps a focusable return path while model choices are disabled', document.activeElement.matches('.re-model-back'))
     publish({ ...state, status: 'ready' })

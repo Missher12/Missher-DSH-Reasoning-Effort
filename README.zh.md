@@ -1,6 +1,6 @@
 # 中文说明
 
-**已支持 DSH 0.3.0-rc.4**。插件 1.1.1 为正式版，宿主 rc.4 为预发布版。
+**推理等级 1.1.2 支持 DSH 0.4.0-rc.2 和 0.4.1-alpha.1 Web。**
 
 ![Reasoning Effort · 思考强度（品牌插画）](docs/images/cover-v2.png)
 

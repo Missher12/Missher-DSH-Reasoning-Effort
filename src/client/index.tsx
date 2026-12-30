@@ -986,6 +986,12 @@ function AdvancedModelSelect({
     if (accepted) setModelsOpen(false)
   }
 
+  // A long provider refusal must leave the model list and retry actions usable.
+  const directoryError = state.error == null ? null : (
+    <div className="re-directory-error" role={modelsOpen || levels.length < 2 ? 'status' : undefined} title={state.error}>
+      {state.error}
+    </div>
+  )
   const recoveryEffort = choice?.reasoning?.defaultEffort ?? choice?.reasoning?.efforts[0]?.id
   const invalidEffortNotice = invalidEffort === undefined ? null : (
     <div className="re-model-error" role="alert">
@@ -1071,11 +1077,11 @@ function AdvancedModelSelect({
                       onChoose: () => void chooseModel(group.id, model),
                     })))} />
                   {invalidEffortNotice}
-                  {state.error === null ? null : <div className="re-model-error">{state.error}</div>}
+                  {directoryError}
                 </div>
               ) : (
                 <Fragment key={preferenceKey}>
-                  {guidance?.needsGuide && !panelOpen ? (
+                  {guidance?.needsGuide && !panelOpen ? directoryError ?? (
                     <div className="re-adapt-heading">
                       <div className="re-adapt-title" title={guidance.reason === 'missing' ? t('effort.unavailable') : t('guidance.mismatch')}>
                         {guidance.reason === 'missing' ? t('guidance.noLevels') : t('guidance.levelMismatch')}
@@ -1102,6 +1108,7 @@ function AdvancedModelSelect({
                     {guidance?.needsGuide && panelOpen && (
                       <GuidePages t={t} back={() => setPanelOpen(false)}>
                         <div className="re-adapt">
+                          {state.error && <div className="re-adapt-warning" role="status">{state.error}</div>}
                           <div className="re-adapt-copy">
                             <div className="re-adapt-desc">
                               {guidance.matched
@@ -1186,7 +1193,7 @@ function AdvancedModelSelect({
                       <Chevron />
                     </button>}
                     {invalidEffortNotice}
-                    {state.error !== null ? <div className="re-model-error">{state.error}</div> : null}
+                    {!guidance?.needsGuide && directoryError}
                   </div>
                 </Fragment>
               )}

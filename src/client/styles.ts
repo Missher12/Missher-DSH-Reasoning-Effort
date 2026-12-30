@@ -251,7 +251,15 @@ export const CSS = `
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.re-model-error, .re-model-reasoning [role=alert], .re-adapt-warning {
+.re-directory-error {
+  overflow: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: var(--sp-8);
+  font-size: 12px;
+  line-height: var(--sz-24);
+}
+.re-directory-error, .re-model-error, .re-model-reasoning [role=alert], .re-adapt-warning {
   color: var(--dsw-alias-state-danger-primary, var(--dsw-alias-label-primary));
 }
 .re-model-back { padding: 0; color: var(--re-muted); gap: 0; }

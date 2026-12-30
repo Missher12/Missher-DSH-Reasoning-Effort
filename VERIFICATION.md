@@ -1,5 +1,14 @@
 # Verification scope / 验证范围
 
+## 1.1.2 — 2026-12-31
+
+The 1.1.2 release reuses the runtime and source files of the tested 1.1.1 compatibility candidate. The tarball updates the version, release documentation and generated TypeScript declaration for the stylesheet. The JavaScript bundles are byte-for-byte identical to the tested candidate.
+
+- **Isolated Web hosts on Intel macOS.** DSH 0.4.0-rc.2 and 0.4.1-alpha.1 loaded and activated the candidate alongside other plugins. The store endpoint returned entries and the plugin detail page opened without horizontal overflow.
+- **Component tests.** Chromium used the model directory and switch components from each host with simulated sessions, model data and RPC responses. Checks covered a 21-model list, scrolling without selection, keyboard and pointer selection, Off and maximum effort, and the team switch. A long refusal previously reduced the list height to zero. The fix kept 220 px of list space at both tested widths (800 and 560 px).
+- **Guide tests.** The Chinese and English fixtures checked paging, copy failure and retry. The compact guide stayed at 216 × 128 px and the expanded guide at 216 × 280 px.
+- **Scope.** These checks did not exercise paid model endpoints, Windows or Apple Silicon. Older entries below describe their respective versions. The current plugin does not add a standalone reasoning settings page.
+
 ## 0.7.7 — 2026-10-28 (official rc.4 Web acceptance)
 
 ### What this entry covers

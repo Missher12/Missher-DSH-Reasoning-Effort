@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 — 2026-12-31
+
+- Support DSH 0.4.0-rc.2 and 0.4.1-alpha.1 Web. See [verification scope](VERIFICATION.md) for host and component checks.
+- Keep the model list scrollable after a rejected selection. Hover over the one-line status to read the full error.
+- Show long diagnostics in the existing guide pages without moving the copy buttons or resizing the guide.
+
 ## 1.1.1 — 2026-12-24
 
 - Read the effective profile row for custom model guidance and refresh it on each request. Keep compatibility with hosts that supply a settings namespace.

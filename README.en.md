@@ -1,12 +1,14 @@
 # Missher DSH Reasoning Effort
 
-**Plugin 1.1.1 supports DSH 0.3.0-rc.4.** The plugin is stable. The host is a prerelease.
+**Plugin 1.1.2 supports DSH 0.4.0-rc.2 and 0.4.1-alpha.1 on the Web.**
+
+If the host rejects a model switch, you can still scroll, search and choose another model. Hover over the message to read the full error. The guide keeps its size and paginates long messages.
 
 Model guidance now reads the effective profile settings, including inherited entries. A model with `off: null` still offers Off. Selecting it omits the effort parameter.
 
 ![Reasoning Effort · 思考强度（品牌插画）](docs/images/cover-v2.png)
 
-Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.1.1 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.1/missher-dsh-reasoning-effort-1.1.1.tgz).
+Model selection, a thinking-depth slider mapped to declared model capabilities, and configuration guidance for custom models. The package name is `@missher/dsh-reasoning-effort`. [Download the 1.1.2 plugin](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.2/missher-dsh-reasoning-effort-1.1.2.tgz).
 
 [中文](README.md) · [Desktop downloads](https://github.com/Missher12/Missher-DeepseekHarness-Desktop) · [Source](https://github.com/Missher12/Missher-DSH-Reasoning-Effort) · [Issues](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/issues)
 
@@ -21,7 +23,7 @@ Model selection, a thinking-depth slider mapped to declared model capabilities, 
 
 ## Host requirements and verification scope
 
-We tested the 1.0.18 package in an isolated DSH 0.3.0-rc.4 Web host on an Intel Mac. Checks covered model selection, effort changes, saved slider positions, guidance and Agent Teams.
+On an Intel Mac, we verified plugin activation, the settings read endpoint and the plugin details page in isolated DSH 0.4.0-rc.2 and 0.4.1-alpha.1 Web hosts using the same runtime files as 1.1.2. Separate tests used components from both hosts with simulated sessions to check model switching, scrolling, the effort slider and the Agent Teams toggle.
 
 Each effort diagnosis reads the full settings description once and gets fresh data on the next request. Across 32 warm request pairs per scenario, median local diagnostic latency dropped from 127 to 71 ms with four simulated models and from 134 to 70 ms with 48 models compared with 1.0.17. First-request timings varied. These figures cover the local diagnostic request only.
 
@@ -39,18 +41,18 @@ These slider and palette screenshots show plugin 0.7.6 in an isolated official D
 
 ## Install a fixed version
 
-The Desktop and CLI URLs below both install `1.1.1`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.1.1).
+The Desktop and CLI URLs below both install `1.1.2`. The release includes a `SHA256SUMS` file for verifying the tarball. [GitHub release](https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/tag/v1.1.2).
 
 **Desktop:** paste this fixed URL into Plugins → Add plugin. Check the version, enabled state and loading errors, then reload or restart as requested by the Host. Desktop owns its profile; a standalone CLI `web` profile does not update Desktop.
 
 ```text
-https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.1/missher-dsh-reasoning-effort-1.1.1.tgz
+https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.2/missher-dsh-reasoning-effort-1.1.2.tgz
 ```
 
 **Standalone Web/CLI profiles:** with DSH CLI installed:
 
 ```sh
-dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.1/missher-dsh-reasoning-effort-1.1.1.tgz
+dsh plugin --profile web add https://github.com/Missher12/Missher-DSH-Reasoning-Effort/releases/download/v1.1.2/missher-dsh-reasoning-effort-1.1.2.tgz
 dsh --profile web --dump-config
 ```
 
